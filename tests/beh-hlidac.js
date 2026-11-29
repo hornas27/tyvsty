@@ -23,9 +23,10 @@ const { chromium } = require('playwright'); const SP = process.env.OUT;
   const warn = await p.evaluate(() => { const w = document.querySelector('#wbMsg .planwarn'); return w ? w.innerText : null; });
   await p.locator('#weekBox').screenshot({ path: SP + '/h2_planwarn.png' });
   // vložený plán z Gemini: long run v pondělí před nohama
-  await p.click('#wbCancel2'); await p.click('#weekLink'); await p.waitForTimeout(200);
+  await p.click('#wbCancel2'); await p.click('#pvPlanWeek'); await p.waitForTimeout(200);
   await p.fill('#wbText', 'Pondělí: Long run 18 km\nčtvrtek: 5 km lehce\nsobota: 10 km'); await p.click('#wbSplit'); await p.waitForTimeout(200);
   const warn2 = await p.evaluate(() => { const w = document.querySelector('#wbMsg .planwarn'); return w ? w.innerText : null; });
+  await p.click('#wbCancel2'); await p.click('#pvBack'); await p.waitForTimeout(200);
   // Přehled → Běh
   await p.click('nav.tabs button[data-view="overview"]'); await p.waitForTimeout(400);
   await p.evaluate(() => { document.querySelector('#runCard details').open = true; }); await p.waitForTimeout(200);

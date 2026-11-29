@@ -782,6 +782,26 @@ details.histcard[open]>summary{margin-bottom:10px}
 .psrow .field{min-width:0}
 .psrow input{min-width:0;width:100%;font-size:15px;padding:10px}
 .lp{background:repeating-linear-gradient(45deg,var(--line) 0 2px,transparent 2px 4px);outline:1px solid var(--line);outline-offset:-1px}
+/* sbalené hotové karty na Dnes */
+.foldrow{display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;background:none;border:0;padding:0;color:inherit;font:inherit;text-align:left;cursor:pointer;min-height:40px}
+.foldrow b{display:block;font-size:15px}
+.foldrow small{display:block;color:var(--soft);font-size:12.5px;margin-top:1px}
+.foldrow i{font-style:normal;font-size:12.5px;font-weight:700;color:var(--soft);flex:none}
+.card.folded>:not(.foldrow){display:none!important}
+.card.folded{padding-top:12px;padding-bottom:12px}
+.blk-train.folded .foldrow small,.blk-train.folded .foldrow i{color:#3A3F44}
+:root[data-theme="dark"] .blk-train.folded .foldrow small,:root[data-theme="dark"] .blk-train.folded .foldrow i{color:var(--soft)}
+.runplan{background:var(--train-2);border-radius:10px;padding:10px 12px;font-size:14.5px;line-height:1.45;color:#0B0C0D}
+:root[data-theme="dark"] .runplan{background:var(--night-2);color:var(--ink)}
+/* Nastavení: sekce */
+details.setsec>summary{list-style:none;cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:10px;min-height:44px}
+details.setsec>summary::-webkit-details-marker{display:none}
+details.setsec>summary b{display:block;font-size:16px}
+details.setsec>summary small{display:block;color:var(--soft);font-size:12.5px;margin-top:1px}
+details.setsec>summary::after{content:"›";font-size:22px;color:var(--soft);transition:transform .2s}
+details.setsec[open]>summary::after{transform:rotate(90deg)}
+details.setsec[open]>summary{margin-bottom:12px}
+#dataCard .histcard{border:0;padding:0}
 </style>
 </head>
 <body>
@@ -840,29 +860,9 @@ details.histcard[open]>summary{margin-bottom:10px}
       <div class="banner pause" id="pauseBanner" hidden><span id="pauseTxt"></span><button type="button" class="btn sm" id="pauseEnd">Už jsem zdravý</button></div>
       <div class="banner" id="sumBanner" hidden><span>Uzavři týden a dej si cíl na další.</span><button type="button" class="btn sm" id="sumBannerBtn">Bilance týdne</button></div>
       <div class="card" id="taskCard" hidden><p class="sec-t">Úkoly na dnes</p><ul class="tasklist" id="taskList"></ul></div>
-      <div class="banner run" id="runBanner" hidden><span id="runBannerTxt">Vlož běhy na tento týden</span><button type="button" class="btn sm" id="runBannerBtn">Vložit týden</button></div>
 
-      <div class="card" id="weekBox" hidden>
-        <p class="sec-t" id="wbTitle">Běhy na týden</p>
-        <div id="wbStep1">
-          <div class="coachrow"><button type="button" class="btn" id="wbCoach">Navrhne trenér</button><span class="hint" id="wbCoachMsg"></span></div>
-          <p class="orline"><span>nebo vlož plán z Gemini</span></p>
-          <div class="field"><label for="wbText">Vlož celý týdenní plán běhů z Gemini</label><textarea id="wbText" rows="7" placeholder="Pondělí: 10 min rozklus, 6× 800 m…&#10;Čtvrtek: 30 min volně…&#10;Sobota: 14 km klidně…"></textarea></div>
-          <div class="wbreport"><button type="button" class="btn ghost sm" id="wbReport">Zkopírovat report pro Gemini</button><span class="hint" id="wbReportMsg" style="margin:0"></span></div>
-          <div class="row" style="margin-top:10px"><button type="button" class="btn ghost" id="wbSplit">Rozdělit do dnů</button><button type="button" class="btn ghost" id="wbCancel">Zrušit</button></div>
-        </div>
-        <div id="wbPreview" hidden>
-          <div class="hint" id="wbMsg" style="margin:0 0 10px"></div>
-          <div class="stack">
-            <div class="field"><label for="wb-1" id="wbl-1">Pondělí</label><textarea id="wb-1" rows="5"></textarea></div>
-            <div class="field"><label for="wb-4" id="wbl-4">Čtvrtek</label><textarea id="wb-4" rows="5"></textarea></div>
-            <div class="field"><label for="wb-6" id="wbl-6">Sobota</label><textarea id="wb-6" rows="5"></textarea></div>
-          </div>
-          <div class="row" style="margin-top:12px"><button type="button" class="btn" id="wbSave">Rozložit do dní</button><button type="button" class="btn ghost" id="wbCancel2">Zrušit</button></div>
-        </div>
-      </div>
-
-      <div class="card">
+      <div class="card" id="ranoCard">
+        <button type="button" class="foldrow" data-fold="rano" hidden></button>
         <p class="sec-t">Ráno</p>
         <div class="fields">
           <div class="field full"><label for="f-weight">Váha (ráno po záchodě)</label><div class="unit"><input id="f-weight" type="number" inputmode="decimal" step="0.1" min="30" max="200" placeholder="—"><span>kg</span></div><div class="hint" id="weightWeek"></div></div>
@@ -873,14 +873,14 @@ details.histcard[open]>summary{margin-bottom:10px}
         <div class="enrow"><span class="enl">Energie <small id="energyTxt">Jak se dnes cítíš?</small></span><div class="energy" id="energyBox"></div></div>
       </div>
 
-      <div class="card blk-train">
+      <div class="card blk-train" id="trainCard">
+        <button type="button" class="foldrow" data-fold="train" hidden></button>
         <p class="sec-t">Trénink</p>
         <div id="pauseTrain" hidden></div>
         <div class="checks" id="trainBox"></div>
-        <div class="swaprow" id="swaprow"><label for="swapSel" class="sr">Prohodit trénink s jiným dnem v týdnu</label><select id="swapSel"></select><button type="button" class="linkbtn" id="swapReset" hidden>Vrátit týden</button></div>
         <button type="button" class="btn ghost sm" id="openPlan" style="margin-top:10px">Upravit plán týdne</button>
         <ol class="exl" id="exList" hidden></ol>
-        <div class="field" id="runField" hidden style="margin-top:12px"><label for="f-run">Plán běhu (od trenéra nebo z Gemini)</label><textarea id="f-run" placeholder="Např. 10 min rozklus, 6× 2 min rychle / 2 min klus, 10 min výklus"></textarea>
+        <div class="field" id="runField" hidden style="margin-top:12px"><p class="lbl" style="margin:0 0 6px">Plán běhu</p><div class="runplan" id="runPlanTxt"></div>
           <button type="button" class="todaylink" id="weekLink" style="margin:8px 0 0">Naplánovat celý týden (trenér nebo Gemini)</button></div>
         <div class="runlog" id="runLog" hidden>
           <div class="rlhead"><p class="wsub">Jak to dopadlo</p><button type="button" class="btn ghost sm" id="rlPhotoBtn">Ze screenshotu</button><input id="rl-photo" type="file" accept="image/*" multiple hidden></div>
@@ -956,7 +956,8 @@ details.histcard[open]>summary{margin-bottom:10px}
         <div class="hint">Součet se počítá sám z jídel. Číslo můžeš i přepsat ručně.</div>
       </div>
 
-      <div class="card blk-dark">
+      <div class="card blk-dark" id="habitCard">
+        <button type="button" class="foldrow" data-fold="hab" hidden></button>
         <p class="sec-t">Návyky</p>
         <div class="checks" id="habitBox"></div>
         <input id="mr-photo" type="file" accept="image/*" multiple hidden>
@@ -1086,6 +1087,25 @@ details.histcard[open]>summary{margin-bottom:10px}
         <p class="hint" id="pvHint" style="margin:8px 0 0"></p>
         <button type="button" class="btn ghost sm" id="pvPlanWeek" style="margin-top:10px">Naplánovat běhy (trenér nebo Gemini)</button>
       </div>
+      <div class="card" id="weekBox" hidden>
+        <p class="sec-t" id="wbTitle">Běhy na týden</p>
+        <div id="wbStep1">
+          <div class="coachrow"><button type="button" class="btn" id="wbCoach">Navrhne trenér</button><span class="hint" id="wbCoachMsg"></span></div>
+          <p class="orline"><span>nebo vlož plán z Gemini</span></p>
+          <div class="field"><label for="wbText">Vlož celý týdenní plán běhů z Gemini</label><textarea id="wbText" rows="7" placeholder="Pondělí: 10 min rozklus, 6× 800 m…&#10;Čtvrtek: 30 min volně…&#10;Sobota: 14 km klidně…"></textarea></div>
+          <div class="wbreport"><button type="button" class="btn ghost sm" id="wbReport">Zkopírovat report pro Gemini</button><span class="hint" id="wbReportMsg" style="margin:0"></span></div>
+          <div class="row" style="margin-top:10px"><button type="button" class="btn ghost" id="wbSplit">Rozdělit do dnů</button><button type="button" class="btn ghost" id="wbCancel">Zrušit</button></div>
+        </div>
+        <div id="wbPreview" hidden>
+          <div class="hint" id="wbMsg" style="margin:0 0 10px"></div>
+          <div class="stack">
+            <div class="field"><label for="wb-1" id="wbl-1">Pondělí</label><textarea id="wb-1" rows="5"></textarea></div>
+            <div class="field"><label for="wb-4" id="wbl-4">Čtvrtek</label><textarea id="wb-4" rows="5"></textarea></div>
+            <div class="field"><label for="wb-6" id="wbl-6">Sobota</label><textarea id="wb-6" rows="5"></textarea></div>
+          </div>
+          <div class="row" style="margin-top:12px"><button type="button" class="btn" id="wbSave">Rozložit do dní</button><button type="button" class="btn ghost" id="wbCancel2">Zrušit</button></div>
+        </div>
+      </div>
       <div class="stack" id="pvDays"></div>
       <button type="button" class="linkbtn" id="pvReset" hidden>Vrátit</button>
       <button type="button" class="btn ghost" id="pvBack">Hotovo</button>
@@ -1133,12 +1153,9 @@ details.histcard[open]>summary{margin-bottom:10px}
     </section>
 
     <section id="v-settings" class="narrow stack" hidden>
-      <details class="card det histcard" id="histCard">
-        <summary><span class="sec-t" style="margin:0">Historie dní</span><small>Otevřít</small></summary>
-        <div class="hist" id="histList"></div>
-      </details>
-      <div class="card">
-        <p class="sec-t">Cíle a start</p>
+      <p class="q" style="margin:4px 0 2px">Nastavení</p>
+      <details class="card setsec" data-sec="cile">
+        <summary><span><b>Cíle</b><small>váha, kalorie, spánek, bílkoviny</small></span></summary>
         <div class="fields">
           <div class="field"><label for="s-startW">Startovní váha</label><div class="unit"><input id="s-startW" type="number" inputmode="decimal" step="0.1"><span>kg</span></div></div>
           <div class="field"><label for="s-startD">Start objemu</label><input id="s-startD" type="date"></div>
@@ -1149,22 +1166,24 @@ details.histcard[open]>summary{margin-bottom:10px}
           <div class="field"><label for="s-protkg">Bílkoviny na kg váhy</label><div class="unit"><input id="s-protkg" type="number" inputmode="decimal" step="0.1" min="0.5" max="4"><span>g/kg</span></div></div>
         </div>
         <div class="row" style="margin-top:14px"><button class="btn" id="saveSettings">Uložit</button><span class="hint" id="setSaved"></span></div>
-      </div>
+      </details>
 
-      <div class="card">
-        <p class="sec-t">Export · text a PDF</p>
-        <div class="row" style="margin-bottom:10px">
-          <div class="field" style="flex:1;min-width:140px"><label for="exRange">Období</label>
-            <select id="exRange"><option value="7">7 dní</option><option value="14">14 dní</option><option value="30" selected>30 dní</option><option value="90">90 dní</option><option value="0">Vše</option></select>
-          </div>
-        </div>
-        <div class="row" style="margin-bottom:12px"><button class="btn" id="pdfBtn">Stáhnout PDF report</button><button class="btn ghost" id="pdfShare" hidden>Sdílet PDF</button><span class="hint" id="pdfMsg" style="margin:0"></span></div>
-        <textarea class="export" id="exText" readonly></textarea>
-        <div class="row" style="margin-top:10px"><button class="btn" id="copyEx">Kopírovat</button><span class="hint" id="copyMsg"></span></div>
-      </div>
+      <details class="card setsec" data-sec="plan">
+        <summary><span><b>Trénink a plán</b><small>přesun, kopie a úprava cviků</small></span></summary>
+        <div class="hint" style="margin:0 0 10px">Přesun, kopie, úprava a mazání cviků, prohození dnů a běhy. Pro tento týden i natrvalo.</div>
+        <button type="button" class="btn" id="openPlan2">Upravit plán týdne</button>
+      </details>
 
-      <div class="card" id="pauseCard">
-        <p class="sec-t">Pauza · nemoc nebo dovolená</p>
+      <details class="card setsec" id="rpCard" data-sec="beh">
+        <summary><span><b>Běžecký trenér</b><small>profil běžce z Gemini</small></span></summary>
+        <div class="hint" style="margin:0 0 12px">Profil běžce pro trenéra v appce. Zkopíruj prompt a pošli ho do Gemini, které tě trénuje. Jeho odpověď vlož sem. Uloží se jen do tvého účtu, v kódu appky nebude.</div>
+        <div class="row" style="margin-bottom:12px"><button type="button" class="btn ghost" id="rpPrompt">Zkopírovat prompt pro Gemini</button><span class="hint rpinfo" id="rpMsg"></span></div>
+        <div class="field"><label for="rpText">Profil běžce</label><textarea id="rpText" rows="10" maxlength="30000" placeholder="Sem vlož shrnutí z Gemini…"></textarea></div>
+        <div class="row" style="margin-top:10px"><button type="button" class="btn" id="rpSave">Uložit profil</button><span class="hint rpinfo" id="rpInfo"></span></div>
+      </details>
+
+      <details class="card setsec" id="pauseCard" data-sec="pauza">
+        <summary><span><b>Pauza</b><small>nemoc nebo dovolená</small></span></summary>
         <div class="hint" style="margin:0 0 12px">Během pauzy se nic nepočítá jako vynechané, série návyků se nepřeruší a kouč přepne na jiný plán.</div>
         <div id="psNow" hidden></div>
         <div class="seg" id="psType" role="group" aria-label="Typ pauzy"><button type="button" data-t="sick" aria-pressed="true">Nemoc</button><button type="button" data-t="vac" aria-pressed="false">Dovolená</button></div>
@@ -1175,16 +1194,10 @@ details.histcard[open]>summary{margin-bottom:10px}
         <div class="field" id="psPerWrap" hidden style="margin-top:10px"><label for="psPer">Tréninků týdně (cokoli)</label><select id="psPer"><option value="2">2× týdně</option><option value="3" selected>3× týdně</option><option value="4">4× týdně</option><option value="5">5× týdně</option></select></div>
         <div class="row" style="margin-top:12px"><button type="button" class="btn" id="psSave">Zapnout pauzu</button><span class="hint" id="psMsg" style="margin:0"></span></div>
         <ul class="chlist" id="psList" style="margin-top:12px"></ul>
-      </div>
+      </details>
 
-      <div class="card">
-        <p class="sec-t">Plán tréninků</p>
-        <div class="hint" style="margin:0 0 10px">Přesun, kopie, úprava a mazání cviků, prohození dnů a běhy. Pro tento týden i natrvalo.</div>
-        <button type="button" class="btn" id="openPlan2">Upravit plán týdne</button>
-      </div>
-
-      <div class="card">
-        <p class="sec-t">Kouč a návyky</p>
+      <details class="card setsec" data-sec="kouc">
+        <summary><span><b>Kouč a návyky</b><small>vypínač kouče, vlastní návyky</small></span></summary>
         <label class="switch"><input type="checkbox" id="coachOff"><span>Kouč na záložce Dnes</span></label>
         <div class="hint" style="margin:4px 0 14px">Připravenost, dnešní plán a hlídač. Počítá se přímo v telefonu z tvých zápisů, bez AI a bez kreditů.</div>
         <p class="wsub" style="margin-top:0">Vlastní návyky <small>uložené jen v tvém účtu, v kódu appky nejsou</small></p>
@@ -1194,25 +1207,41 @@ details.histcard[open]>summary{margin-bottom:10px}
           <div class="field"><label for="chFreq">Jak často</label><select id="chFreq"><option value="">Denně</option><option value="1">1× týdně</option><option value="2">2× týdně</option><option value="3">3× týdně</option><option value="4">4× týdně</option><option value="5">5× týdně</option></select></div>
           <button type="button" class="btn" id="chAdd">Přidat</button>
         </div>
-      </div>
+      </details>
 
-      <div class="card" id="rpCard">
-        <p class="sec-t">Běžecký trenér</p>
-        <div class="hint" style="margin:0 0 12px">Profil běžce pro trenéra v appce. Zkopíruj prompt a pošli ho do Gemini, které tě trénuje. Jeho odpověď vlož sem. Uloží se jen do tvého účtu, v kódu appky nebude.</div>
-        <div class="row" style="margin-bottom:12px"><button type="button" class="btn ghost" id="rpPrompt">Zkopírovat prompt pro Gemini</button><span class="hint rpinfo" id="rpMsg"></span></div>
-        <div class="field"><label for="rpText">Profil běžce</label><textarea id="rpText" rows="10" maxlength="30000" placeholder="Sem vlož shrnutí z Gemini…"></textarea></div>
-        <div class="row" style="margin-top:10px"><button type="button" class="btn" id="rpSave">Uložit profil</button><span class="hint rpinfo" id="rpInfo"></span></div>
+      <details class="card setsec" id="dataCard" data-sec="data">
+        <summary><span><b>Data a záloha</b><small>historie dní, export, záloha</small></span></summary>
+        <p class="wsub" style="margin-top:4px">Záloha</p>
+        <div class="hint" style="margin:0 0 10px">Stáhne všechna tvoje data do souboru (dny, cviky, běhy, poznámky, nastavení). Nahrání zálohy jen doplní, nic nesmaže.</div>
+        <div class="row"><button type="button" class="btn" id="bkDown">Stáhnout zálohu</button><button type="button" class="btn ghost" id="bkUp">Nahrát zálohu</button><input id="bkFile" type="file" accept="application/json,.json" hidden></div>
+        <div class="hint" id="bkMsg" style="margin-top:10px"></div>
+        <p class="wsub">Historie dní</p>
+        <details class="det histcard" id="histCard">
+        <summary><span class="sec-t" style="margin:0">Historie dní</span><small>Otevřít</small></summary>
+        <div class="hist" id="histList"></div>
+      </details>
+        <p class="wsub">Export · text a PDF</p>
+        <div>
+        <div class="row" style="margin-bottom:10px">
+          <div class="field" style="flex:1;min-width:140px"><label for="exRange">Období</label>
+            <select id="exRange"><option value="7">7 dní</option><option value="14">14 dní</option><option value="30" selected>30 dní</option><option value="90">90 dní</option><option value="0">Vše</option></select>
+          </div>
+        </div>
+        <div class="row" style="margin-bottom:12px"><button class="btn" id="pdfBtn">Stáhnout PDF report</button><button class="btn ghost" id="pdfShare" hidden>Sdílet PDF</button><span class="hint" id="pdfMsg" style="margin:0"></span></div>
+        <textarea class="export" id="exText" readonly></textarea>
+        <div class="row" style="margin-top:10px"><button class="btn" id="copyEx">Kopírovat</button><span class="hint" id="copyMsg"></span></div>
       </div>
+      </details>
 
-      <div class="card">
-        <p class="sec-t">Účet</p>
+      <details class="card setsec" data-sec="ucet">
+        <summary><span><b>Účet</b><small>motiv, odhlášení</small></span></summary>
         <div class="hint" style="margin:0 0 10px">Odhad jídla dělá Gemini (Google). Chráněno reCAPTCHA – platí <a href="https://policies.google.com/privacy" target="_blank" rel="noopener" style="color:var(--clay)">Zásady ochrany soukromí</a> a <a href="https://policies.google.com/terms" target="_blank" rel="noopener" style="color:var(--clay)">Smluvní podmínky</a> Google.</div>
         <div class="hint" id="acctTxt" style="margin-top:0"></div>
         <div class="row" style="margin-top:12px">
           <button class="btn ghost" id="themeBtn">Motiv: tmavý</button>
           <button class="btn ghost" id="logoutBtn">Odhlásit</button>
         </div>
-      </div>
+      </details>
     </section>
   </div>
 </div>
@@ -1221,7 +1250,7 @@ details.histcard[open]>summary{margin-bottom:10px}
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-<script src="app.js?v=38"></script>
+<script src="app.js?v=39"></script>
 <script type="module" src="ai.js?v=22"></script>
 </body>
 </html>

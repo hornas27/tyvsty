@@ -8,17 +8,21 @@ const { chromium } = require('playwright'); const SP = process.env.OUT;
   const order = () => p.$$eval('#exList li[data-ex]', e => e.map(x => x.dataset.ex));
   const names = () => p.$$eval('#exList li[data-ex] > span:not(.exr)', e => e.map(x => x.textContent));
   const before = await order();
-  // 1) nový cvik jen tento týden
-  await p.click('#exList button[data-mv="add"]'); await p.waitForTimeout(150);
-  await p.fill('#adName', 'Face pull'); await p.fill('#adSets', '3 × 12');
+  // 1) nový cvik jen tento týden (Plán týdne → neděle → + Přidat cvik)
+  await p.click('#openPlan'); await p.waitForTimeout(400);
+  await p.click('[data-pv="addopen"][data-slot="2026-11-15"]'); await p.waitForTimeout(150);
+  await p.fill('#pvAdName', 'Face pull'); await p.fill('#pvAdSets', '3 × 12');
   await p.screenshot({ path: SP + '/c1_add.png', fullPage: true });
-  await p.click('#exList button[data-mv="addsave"]'); await p.waitForTimeout(300);
+  await p.click('[data-pv="addsave"]'); await p.waitForTimeout(300);
+  await p.click('#pvBack'); await p.waitForTimeout(300);
   const afterAdd = await order(); const newId = afterAdd.find(x => !before.includes(x));
   await p.fill(`li[data-ex="${newId}"] input[data-f="w"]`, '30'); await p.fill(`li[data-ex="${newId}"] input[data-f="r"]`, '12'); await p.waitForTimeout(800);
   // 2) cvik ze seznamu natrvalo (Leg press – společná historie)
-  await p.click('#exList button[data-mv="add"]'); await p.waitForTimeout(150);
-  await p.click('#exList li.exadd button[data-scope="perm"]'); await p.waitForTimeout(150);
-  await p.fill('#adName', 'leg press'); await p.press('#adName', 'Enter'); await p.waitForTimeout(300);
+  await p.click('#openPlan'); await p.waitForTimeout(400);
+  await p.click('#pvScope [data-scope="perm"]'); await p.waitForTimeout(150);
+  await p.click('[data-pv="addopen"][data-slot="dn0"]'); await p.waitForTimeout(150);
+  await p.fill('#pvAdName', 'leg press'); await p.press('#pvAdName', 'Enter'); await p.waitForTimeout(300);
+  await p.click('#pvScope [data-scope="week"]'); await p.click('#pvBack'); await p.waitForTimeout(300);
   const afterAdd2 = await order(); const lpHint = await p.textContent('small[data-hint="legpress"]').catch(() => null);
   const planEx = await p.evaluate(() => JSON.parse(localStorage.getItem('tvt-settings')).planEx);
   // 3) přejmenovat Bayesian curl
@@ -42,7 +46,7 @@ const { chromium } = require('playwright'); const SP = process.env.OUT;
   await p.click('nav.tabs button[data-view="overview"]'); await p.waitForTimeout(400);
   const overviewHasNew = await p.evaluate(() => document.getElementById('v-overview').textContent.includes('Face pull'));
   // 5) profil běžce v Nastavení
-  await p.click('nav.tabs button[data-view="settings"]'); await p.waitForTimeout(300);
+  await p.click('nav.tabs button[data-view="settings"]'); await p.waitForTimeout(300); await p.evaluate(() => document.querySelectorAll('#v-settings details.setsec').forEach(d => { d.open = true; }));
   await p.fill('#rpText', 'Testovací profil: lehký běh 6:00/km.'); await p.click('#rpSave'); await p.waitForTimeout(300);
   const rpInfo = await p.textContent('#rpInfo');
   await p.locator('#rpCard').screenshot({ path: SP + '/c4_profile.png' });

@@ -42,7 +42,7 @@ const { chromium } = require('playwright'); const SP = process.env.OUT;
   const habits = await p.$$eval('#habitBox .chk', e => e.map(x => x.innerText.replace(/\s+/g, ' ').trim()));
   await p.screenshot({ path: SP + '/k2_today.png', fullPage: true });
   // vlastní návyk + vypnutí kouče
-  await p.click('nav.tabs button[data-view="settings"]'); await p.waitForTimeout(300);
+  await p.click('nav.tabs button[data-view="settings"]'); await p.waitForTimeout(300); await p.evaluate(() => document.querySelectorAll('#v-settings details.setsec').forEach(d => { d.open = true; }));
   await p.fill('#chName', 'Testovací návyk'); await p.selectOption('#chFreq', ''); await p.click('#chAdd'); await p.waitForTimeout(300);
   const chList = await p.$$eval('#chList li', e => e.map(x => x.innerText.replace(/\s+/g, ' ').trim()));
   await p.locator('#chList').locator('..').screenshot({ path: SP + '/k3_settings.png' });

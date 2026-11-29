@@ -20,7 +20,8 @@ const { chromium } = require('playwright'); const SP = process.env.OUT;
   await p.reload(); await p.waitForTimeout(700);
   while (await p.evaluate(() => new Date(document.getElementById('daySub').textContent ? Date.now() : 0) && !document.querySelector('.lift[data-lift="ohp"]'))) { await p.click('#prevDay'); await p.waitForTimeout(150); }
   const hints = await p.$$eval('#exList small[data-hint]', e => e.map(x => x.parentElement.dataset.lift + ': ' + x.textContent.trim()));
-  // zadej nový rekord na ohp
+  // zadej nový rekord na ohp (den má trénink odškrtnutý → karta je sbalená, rozbal)
+  await p.evaluate(() => document.querySelectorAll('.foldrow:not([hidden])').forEach(b => b.click())); await p.waitForTimeout(150); 
   const ohp = p.locator('.lift[data-lift="ohp"] input[data-f="w"]'); await ohp.fill('60'); await p.locator('.lift[data-lift="ohp"] input[data-f="r"]').fill('8'); await p.waitForTimeout(800);
   const prHint = await p.textContent('small[data-hint="ohp"]');
   // oblíbené: ručně jídlo -> do oblíbených -> přidat klikem

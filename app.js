@@ -203,7 +203,6 @@
     $("f-kcal").value = d.kcal ?? "";
     $("f-prot").value = d.protein ?? "";
     $("f-note").value = d.note ?? "";
-    $("f-run").value = d.run ?? "";
     fillRunLog();
     state.formKey = state.key; state.exKey = null;
   }
@@ -223,11 +222,12 @@
     const inPause = renderPauseTrain(k, d);
     const pill = `<span class="pill ${p.optional ? "opt" : p.type}">${p.optional ? "volitelně" : p.type === "gym" ? "gym" : "běh"}</span>`;
     $("trainBox").innerHTML = inPause ? "" : chkHtml("training", (p.type === "gym" ? "Gym · " : "Běh · ") + p.label, planKey(k) !== wd ? "Prohozeno · původně " + PLAN[wd].label : "Splněno", !!d.training, "train", pill);
-    $("trainBox").hidden = inPause; $("swaprow").hidden = inPause; $("openPlan").hidden = inPause;
-    renderSwap(k);
+    $("trainBox").hidden = inPause; $("openPlan").hidden = inPause;
     const hasEx = pz ? pz.type === "vac" && d.vacTrain === "gym" && d.training : p.type === "gym" || exIdsFor(k).length > 0;
     $("exList").hidden = !hasEx;
     $("runField").hidden = p.type !== "run" || inPause;
+    $("runPlanTxt").innerHTML = d.run ? esc(d.run).replace(/\n/g, "<br>") : '<span class="hint">Běh zatím nenaplánovaný.</span>';
+    $("weekLink").textContent = d.run ? "Upravit v Plánu týdne" : "Naplánovat běhy (trenér nebo Gemini)";
     if (hasEx) renderExList(k);
     renderRunLog(k);
     renderHabitBox(k);
@@ -244,14 +244,6 @@
   // ---------- prohození tréninků mezi dny téhož týdne (počet tréninků v týdnu zůstává) ----------
   const weekKeys = k => { const mon = mondayOf(k); return [0, 1, 2, 3, 4, 5, 6].map(i => addDays(mon, i)); };
   const planName = p => (p.type === "gym" ? "Gym · " : "Běh · ") + p.label;
-  function renderSwap(k) {
-    const own = parseKey(k).getDay(), swapped = planKey(k) !== own;
-    const head = swapped ? "Prohodit znovu s…" : "Prohodit s jiným dnem…";
-    $("swapSel").innerHTML = `<option value="">${esc(head)}</option>` + weekKeys(k).filter(x => x !== k)
-      .map(x => `<option value="${x}">${DAYS_SHORT[parseKey(x).getDay()]} ${fmtShort(x)} · ${esc(planName(planOf(x)))}</option>`).join("");
-    $("swapSel").value = "";
-    $("swapReset").hidden = !weekKeys(k).some(x => planKey(x) !== parseKey(x).getDay());
-  }
   function swapPlan(a, b) {
     flushSave();
     const pa = planKey(a), pb = planKey(b), da = state.days[a] || {}, db = state.days[b] || {};
@@ -279,6 +271,7 @@
     const ww = weekWeight(mondayOf(state.key), state.key), wc = weekChange(ww.ch), thisWk = mondayOf(state.key) === mondayOf(todayKey());
     $("weightWeek").innerHTML = ww.n ? (thisWk ? "Tento týden zatím" : "Ten týden") + " Ø " + nf1.format(ww.avg) + " kg" + (ww.ch != null ? ` · <span class="wchg ${wc.c}">${wc.v} ${wc.t}</span> proti minulému týdnu` : "") : "";
     renderMacros(d);
+    renderFolds(state.key);
     document.querySelectorAll("#trainBox .chk, #habitBox .chk").forEach(el => {
       const id = el.dataset.id;
       const on = id === "training" ? !!d.training : !!(d.habits || {})[id.slice(2)];
@@ -295,7 +288,6 @@
     $("f-bed").addEventListener("change", e => patchDay({ bed: e.target.value || null }));
     $("f-wake").addEventListener("change", e => patchDay({ wake: e.target.value || null }));
     $("f-note").addEventListener("input", e => patchDay({ note: e.target.value }));
-    $("f-run").addEventListener("input", e => patchDay({ run: e.target.value }));
     const toggle = e => {
       const el = e.target.closest(".chk"); if (!el) return;
       const id = el.dataset.id, d = currentDay();
@@ -303,8 +295,6 @@
       else { const hk = id.slice(2); patchDay({ habits: { [hk]: !(d.habits || {})[hk] } }, true); if (hk === MR_HABIT && !(d.habits || {})[hk] && !mrunOf(state.key) && state.key <= todayKey()) state.mrOpen = state.key; if (weeklyFor(state.key).some(h => h.k === hk)) renderToday(); }
     };
     $("trainBox").addEventListener("click", toggle);
-    $("swapSel").addEventListener("change", e => { if (e.target.value) swapPlan(state.key, e.target.value); });
-    $("swapReset").onclick = () => resetWeekPlan(state.key);
     $("habitBox").addEventListener("click", toggle);
     $("energyBox").addEventListener("click", e => {
       const b = e.target.closest("button[data-e]"); if (!b) return;
@@ -387,7 +377,6 @@
   const exByName = n => { const t = n.trim().toLowerCase(); return Object.keys(EX).find(id => EX[id].name.toLowerCase() === t) || Object.keys(LIFTS).find(id => LIFTS[id].toLowerCase() === t) || null; };
   const planExIds = dn => { const pe = (state.settings.planEx || {})[dn]; return Array.isArray(pe) ? pe.filter(id => EX[id]) : (PLAN[dn].ex || []).map(e => e[2]); };
   const exIdsFor = k => { const d = state.days[k] || {}; return Array.isArray(d.ex) ? d.ex.filter(id => EX[id]) : planExIds(planKey(k)); };
-  const exOverridden = k => Array.isArray((state.days[k] || {}).ex) || Array.isArray((state.settings.planEx || {})[planKey(k)]);
   function renderExList(k) {
     const box = $("exList");
     if (state.exKey === k && box.contains(document.activeElement) && document.activeElement.matches("input")) return; // nepřepisuj během psaní
@@ -406,20 +395,7 @@
           <div class="exbtns"><button type="button" class="btn ghost sm" data-mv="up" ${i === 0 ? "disabled" : ""}>↑ Výš</button><button type="button" class="btn ghost sm" data-mv="down" ${i === ids.length - 1 ? "disabled" : ""}>↓ Níž</button><button type="button" class="btn ghost sm" data-mv="plan">Víc v Plánu týdne</button></div>
         </div>` : "";
       return `<li class="haslift" data-ex="${id}"><i>${i + 1}</i><span>${esc(e.name)}</span><span class="exr"><b>${esc(e.sets)}</b><button type="button" class="exmenu" data-menu="${id}" aria-expanded="${open === id}" aria-label="Pořadí a přesun: ${esc(e.name)}">⋯</button></span>${lift}${panel}</li>`;
-    }).join("") + (ids.length ? "" : `<li class="exnote">Žádné cviky – všechny jsou přesunuté jinam.</li>`)
-      + (state.exAdd ? addExForm(ids) : `<li class="exnote exaddrow"><button type="button" class="btn ghost sm" data-mv="add">+ Přidat cvik</button></li>`)
-      + (exOverridden(k) ? `<li class="exnote"><button type="button" class="linkbtn" data-mv="reset">Vrátit původní cviky tohohle dne</button></li>` : "");
-  }
-  function addExForm(ids) {
-    const dr = state.exDraft || {}, scope = state.exScope || "week";
-    const opts = Object.keys(EX).filter(id => !ids.includes(id)).map(id => EX[id].name).sort((a, b) => a.localeCompare(b, "cs"));
-    return `<li class="exform exadd">
-      <b class="exform-t">Nový cvik</b>
-      <div class="field"><label for="adName">Název</label><input id="adName" type="text" maxlength="60" data-ad="name" list="adList" placeholder="Napiš nový, nebo vyber ze seznamu" value="${esc(dr.name || "")}" autocomplete="off"><datalist id="adList">${opts.map(n => `<option value="${esc(n)}"></option>`).join("")}</datalist></div>
-      <div class="field"><label for="adSets">Série</label><input id="adSets" type="text" maxlength="40" data-ad="sets" value="${esc(dr.sets ?? S2)}"></div>
-      <div class="seg sm" role="group" aria-label="Platnost"><button type="button" data-scope="week" aria-pressed="${scope === "week"}">Jen tento týden</button><button type="button" data-scope="perm" aria-pressed="${scope === "perm"}">Natrvalo</button></div>
-      <div class="exbtns"><button type="button" class="btn sm" data-mv="addsave">Přidat</button><button type="button" class="btn ghost sm" data-mv="addcancel">Zrušit</button></div>
-      <small>Cvik ze seznamu má společnou historii. Nový název = nový cvik, počítá se od prvního zápisu.</small></li>`;
+    }).join("") + (ids.length ? "" : `<li class="exnote">Žádné cviky – všechny jsou přesunuté jinam.</li>`);
   }
   function keepExDraft() {
     const n = $("adName"), st = $("adSets");
@@ -567,25 +543,23 @@
   }
   const weekOf = k => mondayOf(k);
   const runKeys = mon => RUN_DAYS.map(wd => { const ks = [0, 1, 2, 3, 4, 5, 6].map(i => addDays(mon, i)); return ks.find(k => planKey(k) === wd) || addDays(mon, (wd + 6) % 7); });
-  function weekHasRuns(mon) { return runKeys(mon).some(k => (state.days[k] || {}).run); }
   function openWeekBox(mon) {
     state.weekMon = mon || weekOf(state.key);
     const [a, b] = [state.weekMon, addDays(state.weekMon, 6)];
     $("wbTitle").textContent = "Běhy na týden " + fmtShort(a) + " – " + fmtShort(b);
     $("wbText").value = ""; $("wbPreview").hidden = true; $("wbStep1").hidden = false; $("wbMsg").textContent = ""; $("wbReportMsg").textContent = ""; $("wbCoachMsg").textContent = state.settings.runProfile ? "" : "Tip: bez profilu běžce (Nastavení) bude trenér opatrný.";
-    $("weekBox").hidden = false; $("runBanner").hidden = true; $("weekBox").scrollIntoView({ behavior: "smooth", block: "start" }); $("wbText").focus();
+    if (state.view !== "plan") { state.pvFrom = state.view; state.pvSel = null; state.pvMon = state.weekMon; show("plan"); }
+    else if (state.pvMon !== state.weekMon) { state.pvMon = state.weekMon; renderPlan(); }
+    $("weekBox").hidden = false; $("weekBox").scrollIntoView({ behavior: "smooth", block: "start" });
   }
   function renderBanners() {
     const tk = todayKey(), mon = weekOf(state.key), d = parseKey(tk);
-    const showRun = state.view === "today" && addDays(mon, 6) >= tk && !weekHasRuns(mon) && $("weekBox").hidden && !pauseOf(state.key);
-    $("runBanner").hidden = !showRun;
-    if (showRun) $("runBannerTxt").textContent = mon === weekOf(tk) ? "Vlož běhy na tento týden" : "Vlož běhy na týden " + fmtShort(mon) + " – " + fmtShort(addDays(mon, 6));
+    void mon;
     const noGoal = !((state.settings.weekGoals || {})[mondayOf(tk)]);
     $("sumBanner").hidden = !(state.key === tk && ((d.getDay() === 0 && new Date().getHours() >= 17) || (d.getDay() === 1 && noGoal)));
   }
   function bindWeekBox() {
-    $("runBannerBtn").onclick = () => openWeekBox(weekOf(state.key));
-    $("weekLink").onclick = () => openWeekBox(weekOf(state.key));
+    $("weekLink").onclick = () => { if ((currentDay()).run) openPlan("today"); else openWeekBox(weekOf(state.key)); };
     $("wbCancel").onclick = $("wbCancel2").onclick = () => { $("weekBox").hidden = true; renderBanners(); };
     $("wbSplit").onclick = () => {
       const t = $("wbText").value.trim(); if (!t) { $("wbText").focus(); return; }
@@ -607,7 +581,7 @@
     $("wbSave").onclick = () => {
       const keys = runKeys(state.weekMon);
       RUN_DAYS.forEach((wd, i) => { const v = $("wb-" + wd).value.trim(); patchDay({ run: v || null }, true, keys[i]); });
-      $("weekBox").hidden = true; state.formKey = null; renderToday(); showSave("Běhy na týden uloženy ✓");
+      $("weekBox").hidden = true; state.formKey = null; renderCurrent(); showSave("Běhy rozložené do dní ✓");
     };
     $("sumBannerBtn").onclick = () => { state.rvWeek = null; show("review"); };
   }
@@ -1068,13 +1042,13 @@
     $("pvReset").hidden = !over;
     $("pvReset").textContent = perm ? "Vrátit původní plán (natrvalo)" : "Vrátit tento týden na plán";
   }
-  function openPlan(fromView) { state.pvFrom = fromView || state.view; state.pvSel = null; state.pvMon = mondayOf(state.view === "today" ? state.key : todayKey()); if (state.pvMon > addDays(mondayOf(todayKey()), 7)) state.pvMon = mondayOf(todayKey()); show("plan"); }
+  function openPlan(fromView) { $("weekBox").hidden = true; state.pvFrom = fromView || state.view; state.pvSel = null; state.pvMon = mondayOf(state.view === "today" ? state.key : todayKey()); if (state.pvMon > addDays(mondayOf(todayKey()), 7)) state.pvMon = mondayOf(todayKey()); show("plan"); }
   function bindPlan() {
     $("pvBack").onclick = () => show(state.pvFrom && state.pvFrom !== "plan" ? state.pvFrom : "today");
     $("pvPrev").onclick = () => { state.pvMon = addDays(state.pvMon, -7); state.pvSel = null; renderPlan(); };
     $("pvNext").onclick = () => { state.pvMon = addDays(state.pvMon, 7); state.pvSel = null; renderPlan(); };
     $("pvScope").addEventListener("click", e => { const b = e.target.closest("[data-scope]"); if (!b) return; state.pvScope = b.dataset.scope; state.pvSel = null; renderPlan(); });
-    $("pvPlanWeek").onclick = () => { const mon = state.pvMon; state.key = mon >= mondayOf(todayKey()) ? (mon === mondayOf(todayKey()) ? todayKey() : mon) : state.key; show("today"); openWeekBox(mon); };
+    $("pvPlanWeek").onclick = () => openWeekBox(state.pvMon);
     $("pvReset").onclick = () => {
       const perm = state.pvScope === "perm", slots = pvSlots(), snap = pvSnap(snapKeys(slots[0].k));
       flushSave();
@@ -1184,6 +1158,73 @@
       if (state.psArm !== dl.dataset.psdel) { state.psArm = dl.dataset.psdel; renderPauseSettings(); return; }
       state.psArm = null; saveSettingsPatch({ pauses: pausesAll().filter(p => p.id !== dl.dataset.psdel) }, "Pauza smazána");
     });
+  }
+
+  // ---------- Dnes: hotové karty se sbalí do jednoho řádku (rozhodne se při otevření dne, ne během psaní) ----------
+  function foldState(k) {
+    if (state.foldKey === k && state.folds) return state.folds;
+    const d = state.days[k] || {}, f = {};
+    if (k <= todayKey()) {
+      f.rano = d.weight != null && !!d.bed && !!d.wake && !!d.energy;
+      f.train = !!d.training && !pauseOf(k);
+      f.hab = !!allHabits(d, k) && weeklyFor(k).every(h => (d.habits || {})[h.k] || weeklyCount(h, k) >= h.perWeek);
+    }
+    if (state.days[k]) { state.foldKey = k; state.folds = f; } // rozhodnout až s načteným dnem
+    return f;
+  }
+  function renderFolds(k) {
+    const f = foldState(k), d = state.days[k] || {}, p = planOf(k);
+    const set = (card, on, txt) => { const c = $(card), b = c.querySelector(".foldrow"); c.classList.toggle("folded", !!on); b.hidden = !on; if (on) b.innerHTML = `<span><b>${txt[0]} ✓</b><small>${esc(txt[1])}</small></span><i>Upravit</i>`; };
+    const h = sleepHours(d.bed, d.wake);
+    set("ranoCard", f.rano, ["Ráno", [d.weight != null && nf1.format(d.weight) + " kg", h != null && "spánek " + fmtHM(h), d.energy && "energie " + d.energy + "/5"].filter(Boolean).join(" · ")]);
+    let tt = planName(p);
+    if (p.type === "gym") { const ids = exIdsFor(k), n = ids.filter(id => (((d.lifts || {})[id]) || {}).w != null).length; tt += " · " + n + "/" + ids.length + " cviků zapsáno"; }
+    else { const l = runOf(k); if (l) tt += " · " + [l.km && nf1.format(l.km) + " km", fmtDur(l.sec)].filter(Boolean).join(" · "); }
+    set("trainCard", f.train, ["Trénink", tt]);
+    set("habitCard", f.hab, ["Návyky", "všechny splněné" + (mrunOf(k) ? " · ranní běh " + nf1.format(mrunOf(k).km || 0) + " km" : "")]);
+  }
+  function bindFolds() {
+    ["ranoCard", "trainCard", "habitCard"].forEach(id => $(id).querySelector(".foldrow").addEventListener("click", e => {
+      const name = e.currentTarget.dataset.fold; state.folds = { ...(state.folds || {}), [name]: false }; renderFolds(state.key);
+    }));
+    document.addEventListener("visibilitychange", () => { if (!document.hidden) state.foldKey = null; });
+  }
+
+  // ---------- záloha: stáhnout / nahrát všechna data (JSON) ----------
+  function backupData() {
+    return { app: "tyvsty", v: 1, exportedAt: new Date().toISOString(), days: state.days, settings: state.settings, notes: state.notes };
+  }
+  function downloadBackup() {
+    const blob = new Blob([JSON.stringify(backupData(), null, 1)], { type: "application/json" });
+    const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "tyvsty-zaloha-" + todayKey() + ".json";
+    document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+    $("bkMsg").textContent = "Záloha stažená ✓ (" + Object.keys(state.days).length + " " + dni(Object.keys(state.days).length) + "). Ulož si ji třeba na Disk.";
+  }
+  async function restoreBackup(file) {
+    let b;
+    try { b = JSON.parse(await file.text()); } catch (e) { $("bkMsg").textContent = "Soubor nejde přečíst. Je to záloha z appky?"; return; }
+    if (!b || b.app !== "tyvsty" || typeof b.days !== "object") { $("bkMsg").textContent = "Tohle není záloha z Ty vs. Ty."; return; }
+    state.bkPending = b;
+    $("bkMsg").innerHTML = `Záloha z ${esc(String(b.exportedAt || "").slice(0, 10))}: ${Object.keys(b.days).length} ${dni(Object.keys(b.days).length)}, poznámek ${Object.keys(b.notes || {}).length}. Doplní se k tomu, co máš (nic se nesmaže). <button type="button" class="btn sm" id="bkConfirm">Nahrát</button>`;
+  }
+  async function applyBackup() {
+    const b = state.bkPending; if (!b) return; state.bkPending = null;
+    $("bkMsg").textContent = "Nahrávám…"; flushSave();
+    try {
+      const jobs = [];
+      Object.entries(b.days).forEach(([k, d]) => { state.days[k] = { ...(state.days[k] || {}), ...d }; jobs.push(store.saveDay(k, state.days[k])); });
+      Object.values(b.notes || {}).forEach(n => { if (n && n.id) { state.notes[n.id] = { ...(state.notes[n.id] || {}), ...n }; jobs.push(store.saveNote(n)); } });
+      if (b.settings) { state.settings = { ...state.settings, ...b.settings }; jobs.push(store.saveSettings(state.settings)); }
+      await trackSave(Promise.all(jobs));
+      $("bkMsg").textContent = "Hotovo ✓ Nahráno " + Object.keys(b.days).length + " " + dni(Object.keys(b.days).length) + ".";
+      state.formKey = null; state.foldKey = null; exDefsRef = null;
+    } catch (e) { $("bkMsg").textContent = "Nahrání se nepovedlo: " + (e.code || e.message); }
+  }
+  function bindBackup() {
+    $("bkDown").onclick = downloadBackup;
+    $("bkUp").onclick = () => $("bkFile").click();
+    $("bkFile").addEventListener("change", e => { const f = e.target.files[0]; if (f) restoreBackup(f); e.target.value = ""; });
+    $("bkMsg").addEventListener("click", e => { if (e.target.closest("#bkConfirm")) applyBackup(); });
   }
 
   // ---------- JÍDLO (foto / text → AI odhad → seznam jídel) ----------
@@ -2615,7 +2656,7 @@ Na konec přidej tabulku mých posledních 10 běhů: datum, typ, km, čas, prů
       const b = e.target.closest("[data-sug]"); if (b) { saveWeekGoal(state.rvSug[Number(b.dataset.sug)]); return; }
       if (e.target.closest("#rvSave")) { const t = $("rvText").value.trim(); if (!t) { $("rvText").focus(); return; } saveWeekGoal({ type: "text", t: t.slice(0, 80) }); }
     });
-    bindToday(); bindLifts(); bindWeekBox(); bindFood(); bindSettings(); bindRunProfile(); bindRunCoach(); bindMorningRun(); bindPlan(); bindPause();
+    bindToday(); bindLifts(); bindWeekBox(); bindFood(); bindSettings(); bindRunProfile(); bindRunCoach(); bindMorningRun(); bindPlan(); bindPause(); bindFolds(); bindBackup();
     $("openPlan").onclick = () => openPlan("today"); $("openPlan2").onclick = () => openPlan("settings"); bindAuth(); bindNotes(); bindTasks();
     $("mapPrev").onclick = () => { state.mapYear = (state.mapYear || Number(todayKey().slice(0, 4))) - 1; renderYearMap(); };
     $("mapNext").onclick = () => { state.mapYear = (state.mapYear || Number(todayKey().slice(0, 4))) + 1; renderYearMap(); };

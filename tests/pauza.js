@@ -12,7 +12,7 @@ const { chromium } = require('playwright'); const SP = process.env.OUT;
   await p.reload(); await p.waitForTimeout(700);
   const S = () => p.evaluate(() => JSON.parse(localStorage.getItem('tvt-settings') || '{}'));
   // 1) Nastavení → Nemoc od 13. 11.
-  await p.click('nav.tabs button[data-view="settings"]'); await p.waitForTimeout(300);
+  await p.click('nav.tabs button[data-view="settings"]'); await p.waitForTimeout(300); await p.evaluate(() => document.querySelectorAll('#v-settings details.setsec').forEach(d => { d.open = true; }));
   await p.fill('#psFrom', '2026-11-13'); await p.click('#psSave'); await p.waitForTimeout(300);
   const pauses = (await S()).pauses;
   await p.locator('#pauseCard').screenshot({ path: SP + '/p1_settings.png' });
@@ -31,7 +31,7 @@ const { chromium } = require('playwright'); const SP = process.env.OUT;
   await p.click('#pauseEnd'); await p.waitForTimeout(400);
   const back = await p.evaluate(() => ({ pauses: JSON.parse(localStorage.getItem('tvt-settings')).pauses, bannerHidden: document.getElementById('pauseBanner').hidden, coach: document.getElementById('coachPlan').innerText, hint: (document.querySelector('small[data-hint="incline"]') || {}).innerText }));
   // 4) Dovolená 16.–22. 11.
-  await p.click('nav.tabs button[data-view="settings"]'); await p.waitForTimeout(300);
+  await p.click('nav.tabs button[data-view="settings"]'); await p.waitForTimeout(300); await p.evaluate(() => document.querySelectorAll('#v-settings details.setsec').forEach(d => { d.open = true; }));
   await p.click('#psType [data-t="vac"]'); await p.fill('#psFrom', '2026-11-16'); await p.fill('#psTo', '2026-11-22'); await p.selectOption('#psPer', '3'); await p.click('#psSave'); await p.waitForTimeout(300);
   // překryv
   await p.click('#psType [data-t="sick"]'); await p.fill('#psFrom', '2026-11-18'); await p.click('#psSave'); await p.waitForTimeout(200);

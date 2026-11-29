@@ -36,7 +36,7 @@ const { chromium } = require('playwright'); const SP = process.env.OUT;
   // 5) report pro Gemini
   await p.click('nav.tabs button[data-view="today"]'); await p.waitForTimeout(300);
   await p.click('#goToday').catch(() => {}); await p.waitForTimeout(200);
-  await p.click('#runBannerBtn').catch(async () => { await p.click('#nextDay'); await p.click('#weekLink'); });
+  await p.click('#openPlan'); await p.waitForTimeout(300); await p.click('#pvPlanWeek');
   await p.waitForTimeout(200);
   await p.click('#wbReport'); await p.waitForTimeout(300);
   const report = await p.evaluate(() => navigator.clipboard.readText()).catch(e => 'ERR ' + e.message);

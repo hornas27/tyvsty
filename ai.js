@@ -85,7 +85,9 @@ Marek kromě běhu chodí 4× týdně do posilovny (plán dnů dostaneš). Pravi
 - Když málo spal, má nízkou energii nebo hlásí bolest, uber intenzitu. Zranění z profilu ber vážně.
 - Drž se jeho tep. zón a temp z profilu. Když něco nevíš, buď konzervativní.
 - Tréninky piš konkrétně: rozklus, hlavní část (vzdálenost/čas, tempo min/km nebo tep. zóna), výklus.
-- Nic si nevymýšlej o jeho minulosti – vycházej jen z profilu a dat.`;
+- Nic si nevymýšlej o jeho minulosti – vycházej jen z profilu a dat.
+- Připravuje se na půlmaraton: drž se fáze přípravy (faze_pripravy) včetně max počtu kvalitních běhů týdně.
+- Sleduj celkovou zátěž gym + běh (zatez_po_tydnech, zatez_pomer_7_28): poměr nad 1,3 = uber, pod 0,8 = může přidat.`;
 
 const PLAN_TASK = `Úkol: naplánuj běhy na zadaný týden. Běžecké dny a jejich role máš v datech (dny a datumy přesně dodrž, nic nepřidávej).
 Vrať POUZE JSON:

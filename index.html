@@ -802,6 +802,30 @@ details.setsec>summary::after{content:"›";font-size:22px;color:var(--soft);tra
 details.setsec[open]>summary::after{transform:rotate(90deg)}
 details.setsec[open]>summary{margin-bottom:12px}
 #dataCard .histcard{border:0;padding:0}
+/* zátěž + půlmaraton */
+.rpe{margin-top:12px;padding-top:12px;border-top:1px solid rgba(11,12,13,.18)}
+:root[data-theme="dark"] .rpe{border-top-color:var(--line)}
+.rpe-h{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:8px}
+.rpe-h small{color:#3A3F44;font-size:12.5px}
+:root[data-theme="dark"] .rpe-h small{color:var(--soft)}
+.rpe-b{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:4px}
+.rpe-b button{min-height:40px;border-radius:9px;border:1px solid #C4C7C9;background:#fff;color:#0B0C0D;font-family:var(--f-display);font-weight:900;font-size:16px;cursor:pointer;padding:0}
+.rpe-b button[aria-pressed="true"]{background:#0B0C0D;color:#F0F0EC;border-color:#0B0C0D}
+:root[data-theme="dark"] .rpe-b button{background:var(--night-2);color:var(--ink);border-color:var(--line)}
+:root[data-theme="dark"] .rpe-b button[aria-pressed="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.rpe-m{display:flex;align-items:center;gap:8px;margin-top:10px;font-size:13px}
+.rpe-m input{width:80px;border:1px solid #C4C7C9;border-radius:9px;padding:7px 9px;font:inherit;font-size:15px;background:#fff;color:#0B0C0D}
+:root[data-theme="dark"] .rpe-m input{background:var(--night-2);color:var(--ink);border-color:var(--line)}
+.raceline{margin-top:10px;font-size:13px;color:var(--hero-ink);opacity:.85}
+.raceline b{font-weight:700}
+.racetrack{position:relative;display:flex;gap:3px;margin:6px 0 12px}
+.rseg{height:30px;border-radius:7px;background:var(--bg);display:flex;align-items:center;justify-content:center;overflow:hidden;min-width:0}
+.rseg span{font-size:11px;color:var(--soft);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0 4px}
+.rseg.on{background:var(--ink)}
+.rseg.on span{color:var(--bg);font-weight:700}
+.rnow{position:absolute;top:-4px;bottom:-4px;width:3px;border-radius:2px;background:var(--warn);transform:translateX(-1px)}
+.racenow{margin:0;font-size:14px;line-height:1.5}
+#loadChart text{font-size:10px;fill:var(--soft)}
 </style>
 </head>
 <body>
@@ -848,6 +872,7 @@ details.setsec[open]>summary{margin-bottom:12px}
         <button class="iconbtn" id="nextDay" aria-label="Další den"><svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></button>
       </div>
       <button class="todaylink" id="goToday" hidden>Zpět na dnešek</button>
+      <div class="raceline" id="raceLine" hidden></div>
       <div class="herogoal" id="heroGoal"><div class="hg-row"><span id="hgNow">—</span><span id="hgTgt">cesta na 95 kg</span></div><div class="hg-track"><i id="hgBar"></i></div></div>
       </div>
 
@@ -880,6 +905,7 @@ details.setsec[open]>summary{margin-bottom:12px}
         <div class="checks" id="trainBox"></div>
         <button type="button" class="btn ghost sm" id="openPlan" style="margin-top:10px">Upravit plán týdne</button>
         <ol class="exl" id="exList" hidden></ol>
+        <div id="rpeBox"></div>
         <div class="field" id="runField" hidden style="margin-top:12px"><p class="lbl" style="margin:0 0 6px">Plán běhu</p><div class="runplan" id="runPlanTxt"></div>
           <button type="button" class="todaylink" id="weekLink" style="margin:8px 0 0">Naplánovat celý týden (trenér nebo Gemini)</button></div>
         <div class="runlog" id="runLog" hidden>
@@ -1007,6 +1033,18 @@ details.setsec[open]>summary{margin-bottom:12px}
             <p class="wsub">Rekordy</p>
             <div class="recs" id="recordsBox"></div>
           </details>
+        </div>
+
+        <!-- PŮLMARATON + ZÁTĚŽ -->
+        <div class="card span2" id="raceCard" hidden>
+          <div class="th"><p class="q" id="raceTitle">Půlmaraton</p></div>
+          <div class="racetrack" id="raceTrack"></div>
+          <p class="racenow" id="raceNow"></p>
+        </div>
+        <div class="card span2" id="loadCard">
+          <div class="th"><p class="q">Zátěž</p><div id="loadStatus"></div></div>
+          <div class="kpis" id="loadStats"></div>
+          <p class="wsub">Po týdnech <small>výrazná = gym · šedá = běh · náročnost × minuty</small></p><div id="loadChart"></div>
         </div>
 
         <!-- BĚH -->
@@ -1250,7 +1288,7 @@ details.setsec[open]>summary{margin-bottom:12px}
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-<script src="app.js?v=39"></script>
-<script type="module" src="ai.js?v=22"></script>
+<script src="app.js?v=40"></script>
+<script type="module" src="ai.js?v=23"></script>
 </body>
 </html>

@@ -813,8 +813,8 @@
       + tile("Ø tempo", paces.length ? fmtPace(avg(paces)) : "—", "28 dní") + tile("Ø tep", hrs.length ? nf0.format(avg(hrs)) : "—", "28 dní");
     const mInc = morningCounts(mon), base = runBaseKm(mon, mInc), curV = runWeekKm(mon, null, mInc);
     $("runStatus").innerHTML = !all.length ? '<span class="status none">Sbírám data</span>' : base != null && curV.km > base * 1.1 + 1 ? '<span class="status warn">Objem roste o víc než 10 %</span>' : '<span class="status good">Objem v pohodě</span>';
-    const W = Math.max(280, $("runChart").clientWidth || 320), H = 150, B = 20, T = 14, hi = Math.max(5, ...weeks.map(w => w.km)) * 1.15, bw = W / weeks.length;
-    $("runChart").innerHTML = all.length ? `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Km po týdnech">${weeks.map((w, i) => { const h = (H - B - T) * w.km / hi, x = i * bw + bw * 0.2, y = H - B - h; return `<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${(bw * 0.6).toFixed(1)}" height="${Math.max(h, 1).toFixed(1)}" rx="3" fill="${i === weeks.length - 1 ? "var(--ink)" : "var(--soft)"}"><title>${fmtShort(w.m)}: ${nf1.format(w.km)} km</title></rect>${w.km ? `<text x="${(x + bw * 0.3).toFixed(1)}" y="${(y - 3).toFixed(1)}" text-anchor="middle">${nf0.format(w.km)}</text>` : ""}<text x="${(x + bw * 0.3).toFixed(1)}" y="${H - 5}" text-anchor="middle">${fmtShort(w.m)}</text>`; }).join("")}</svg>` : `<p class="empty">Zatím žádné zapsané běhy. Po běhu dej na Dnes „Ze screenshotu“.</p>`;
+    if (all.length) weekBars($("runChart"), weeks.map(w => ({ m: w.m, parts: [{ v: w.km - (w.mkm || 0), fill: "var(--ink)" }, { v: w.mkm || 0, fill: "var(--soft)" }], label: w.km ? nf0.format(w.km) + " km" : "" })), { min: 5, aria: "Km po týdnech" });
+    else $("runChart").innerHTML = `<p class="empty">Zatím žádné zapsané běhy. Po běhu dej na Dnes „Ze screenshotu“.</p>`;
     const best = min => { const c = all.filter(x => x.l.km >= min && paceOf(x.l)); return c.length ? c.reduce((a, x) => paceOf(x.l) < paceOf(a.l) ? x : a) : null; };
     const longest = all.filter(x => x.l.km).reduce((a, x) => !a || x.l.km > a.l.km ? x : a, null);
     const rec = (l, x, v) => `<div class="rec"><div class="rl">${l}</div><div class="rv">${x ? v : "—"}</div><div class="rs">${x ? fmtShort(x.k) : "zatím nic"}</div></div>`;
@@ -1279,9 +1279,9 @@
     $("loadStatus").innerHTML = `<span class="status ${st[0]}">${st[1]}</span>`;
     const tile = (l, v, sub) => `<div class="kpi"><div class="l">${l}</div><div class="v sm">${v}</div><div class="s">${sub}</div></div>`;
     $("loadStats").innerHTML = tile("Tento týden", nf0.format(cur.total), "gym " + nf0.format(cur.gym) + " · běh " + nf0.format(cur.run)) + tile("Poměr", lr ? nf1.format(lr.r) : "—", "7 dní / Ø 4 týdny · ideál 0,8–1,3");
-    const W = Math.max(280, $("loadChart").clientWidth || 320), H = 150, B = 20, T = 14, hi = Math.max(100, ...weeks.map(w => w.total)) * 1.15, bw = W / weeks.length;
     const any = weeks.some(w => w.total);
-    $("loadChart").innerHTML = any ? `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Zátěž po týdnech">${weeks.map((w, i) => { const hg = (H - B - T) * w.gym / hi, hr = (H - B - T) * w.run / hi, x = i * bw + bw * 0.2, wd = bw * 0.6, yr = H - B - hr, yg = yr - hg; return `<rect x="${x.toFixed(1)}" y="${yr.toFixed(1)}" width="${wd.toFixed(1)}" height="${Math.max(hr, 0).toFixed(1)}" fill="var(--soft)"><title>běh ${nf0.format(w.run)}</title></rect><rect x="${x.toFixed(1)}" y="${yg.toFixed(1)}" width="${wd.toFixed(1)}" height="${Math.max(hg, 0).toFixed(1)}" fill="var(--ink)"><title>gym ${nf0.format(w.gym)}</title></rect><text x="${(x + wd / 2).toFixed(1)}" y="${H - 5}" text-anchor="middle">${fmtShort(w.m)}</text>`; }).join("")}</svg>` : `<p class="empty">Po tréninku klepni na Dnes, jak těžké to bylo (1–10). Tady pak uvidíš zátěž gymu i běhu dohromady.</p>`;
+    if (any) { weekBars($("loadChart"), weeks.map(w => ({ m: w.m, parts: [{ v: w.run, fill: "var(--soft)" }, { v: w.gym, fill: "var(--ink)" }] })), { min: 100, aria: "Zátěž po týdnech" }); return; }
+    $("loadChart").innerHTML = `<p class="empty">Po tréninku klepni na Dnes, jak těžké to bylo (1–10). Tady pak uvidíš zátěž gymu i běhu dohromady.</p>`;
   }
 
   // ---------- cesta k půlmaratonu: fáze přípravy podle data závodu (settings.hmDate) ----------
@@ -1320,7 +1320,8 @@
   // hodnotí uzavřené dny (do včerejška); v pondělí ráno, kdy žádný není, vezme dnešek
   function disciplineWeek(mon) {
     const tk = todayKey(), s = state.settings, all = [0, 1, 2, 3, 4, 5, 6].map(i => addDays(mon, i));
-    let ks = all.filter(k => k < tk && !pauseOf(k));
+    const first = Object.keys(state.days).sort()[0]; if (!first) return null;
+    let ks = all.filter(k => k < tk && k >= first && !pauseOf(k));
     if (!ks.length && all.includes(tk) && !pauseOf(tk)) ks = [tk];
     if (!ks.length) return null;
     const done = mon < mondayOf(tk);
@@ -1370,8 +1371,28 @@
     $("discStatus").innerHTML = `<span class="status ${discCls(dw && dw.score)}">${dw && dw.score != null ? dw.score + " %" : "Sbírám data"}</span>`;
     $("discParts").innerHTML = dw ? dw.parts.map(p => `<div class="dpart"><span>${p[0]}</span><i><b style="width:${p[1] == null ? 0 : Math.round(p[1] * 100)}%"></b></i><small>${p[1] == null ? "—" : esc(p[3])}</small></div>`).join("") : "";
     $("discStreak").innerHTML = `<b>${ws.cur}</b> ${ws.cur === 1 ? "týden" : ws.cur >= 2 && ws.cur <= 4 ? "týdny" : "týdnů"} v řadě všechny tréninky <small>· rekord ${ws.best}</small>`;
-    const W = Math.max(280, $("discChart").clientWidth || 320), H = 130, B = 20, T = 14, bw = W / weeks.length;
-    $("discChart").innerHTML = weeks.some(w => w.v != null) ? `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Disciplína po týdnech"><line x1="0" x2="${W}" y1="${(T + (H - B - T) * 0.2).toFixed(1)}" y2="${(T + (H - B - T) * 0.2).toFixed(1)}" stroke="var(--line)" stroke-dasharray="4 3"/>${weeks.map((w, i) => { const h = (H - B - T) * (w.v || 0) / 100, x = i * bw + bw * 0.2, y = H - B - h; return (w.v != null ? `<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${(bw * 0.6).toFixed(1)}" height="${Math.max(h, 1).toFixed(1)}" rx="3" fill="var(--${w.v >= 80 ? "good" : w.v >= 60 ? "warn" : "bad"})"><title>${fmtShort(w.m)}: ${w.v} %</title></rect><text x="${(x + bw * 0.3).toFixed(1)}" y="${(y - 3).toFixed(1)}" text-anchor="middle">${w.v}</text>` : "") + `<text x="${(x + bw * 0.3).toFixed(1)}" y="${H - 5}" text-anchor="middle">${fmtShort(w.m)}</text>`; }).join("")}</svg>` : `<p class="empty">Skóre se počítá z uzavřených dní. Zítra tu bude první číslo.</p>`;
+    if (weeks.some(w => w.v != null)) { weekBars($("discChart"), weeks.map(w => ({ m: w.m, parts: [{ v: w.v || 0, fill: `var(--${w.v >= 80 ? "good" : w.v >= 60 ? "warn" : "bad"})` }], label: w.v != null ? w.v + " %" : "" })), { min: 100, target: 80, targetLabel: "cíl 80 %", aria: "Disciplína po týdnech" }); return; }
+    $("discChart").innerHTML = `<p class="empty">Skóre se počítá z uzavřených dní. Zítra tu bude první číslo.</p>`;
+  }
+
+  // ---------- jednotný sloupcový graf po týdnech (běh, zátěž, disciplína) ----------
+  // weeks: [{m, parts: [{v, fill}], label?}], aktuální týden plný, starší ztlumené; hodnota nad sloupcem
+  function weekBars(el, weeks, o = {}) {
+    const W = Math.max(280, el.clientWidth || 320), H = o.h || 150, B = 22, T = 18;
+    const tot = w => w.parts.reduce((a, p) => a + (p.v || 0), 0);
+    const hi = Math.max(o.min || 1, o.target || 0, ...weeks.map(tot)) * 1.08, bw = W / weeks.length, bwid = Math.min(26, bw * 0.5);
+    const y = v => H - B - (H - B - T) * v / hi;
+    let g = `<line x1="0" x2="${W}" y1="${H - B}" y2="${H - B}" stroke="var(--line)"/>`;
+    if (o.target) g += `<line x1="0" x2="${W}" y1="${y(o.target).toFixed(1)}" y2="${y(o.target).toFixed(1)}" stroke="var(--soft)" stroke-dasharray="3 4" opacity=".6"/><text x="2" y="${(y(o.target) - 4).toFixed(1)}">${esc(o.targetLabel || "")}</text>`;
+    weeks.forEach((w, i) => {
+      const cur = i === weeks.length - 1, x = i * bw + (bw - bwid) / 2, t = tot(w);
+      let base = 0, rects = "";
+      w.parts.forEach(p => { if (!p.v) return; const y0 = y(base), y1 = y(base + p.v); rects += `<rect x="${x.toFixed(1)}" y="${y1.toFixed(1)}" width="${bwid.toFixed(1)}" height="${Math.max(1.5, y0 - y1).toFixed(1)}" rx="3" fill="${p.fill}"/>`; base += p.v; });
+      g += `<g class="${cur ? "" : "past"}">${rects}</g>`;
+      if (t) g += `<text class="val${cur ? " cur" : ""}" x="${(x + bwid / 2).toFixed(1)}" y="${(y(t) - 5).toFixed(1)}" text-anchor="middle">${esc(w.label != null ? w.label : nf0.format(t))}</text>`;
+      g += `<text class="${cur ? "cur" : ""}" x="${(x + bwid / 2).toFixed(1)}" y="${H - 6}" text-anchor="middle">${cur ? "teď" : fmtShort(w.m)}</text>`;
+    });
+    el.innerHTML = `<svg class="chart wbars" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(o.aria || "Graf po týdnech")}">${g}</svg>`;
   }
 
   // ---------- JÍDLO (foto / text → AI odhad → seznam jídel) ----------

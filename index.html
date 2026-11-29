@@ -842,6 +842,17 @@ details.setsec[open]>summary{margin-bottom:12px}
 .dpart i b{display:block;height:100%;background:var(--ink);border-radius:99px}
 .dpart small{color:var(--soft);font-size:12px;text-align:right}
 #discChart text{font-size:10px;fill:var(--soft)}
+/* úklid vzhledu */
+.blk-dark .chk[aria-checked="true"]{background:#24282C;color:var(--ink);box-shadow:inset 0 0 0 1px #3A3F44}
+.blk-dark .chk[aria-checked="true"] .box{background:var(--good);border-color:var(--good)}
+.blk-dark .chk[aria-checked="true"] .box svg{stroke:#0B0C0D}
+:root:not([data-theme="dark"]) .blk-dark .chk[aria-checked="true"]{color:#F0F0EC}
+.wbars text{font-size:10.5px;fill:var(--soft)}
+.wbars text.cur{fill:var(--ink);font-weight:700}
+.wbars text.val{font-size:11px}
+.wbars .past{opacity:.5}
+.ov .card .q{margin-bottom:2px}
+.ov .wsub{margin-top:16px}
 </style>
 </head>
 <body>
@@ -1015,6 +1026,14 @@ details.setsec[open]>summary{margin-bottom:12px}
     <section id="v-overview" hidden>
       <button type="button" class="rvopen" id="openReview"><span><b>Bilance týdne</b><small>jak šel týden a cíl na další</small></span><span aria-hidden="true">›</span></button>
       <div class="ov">
+        <!-- DISCIPLÍNA -->
+        <div class="card span2" id="discCard">
+          <div class="th"><p class="q">Disciplína</p><div id="discStatus"></div></div>
+          <p class="dstreak" id="discStreak"></p>
+          <div class="dparts" id="discParts"></div>
+          <p class="wsub">Po týdnech</p><div id="discChart"></div>
+        </div>
+
         <!-- VÁHA -->
         <div class="card span2" id="wCard">
           <div class="th"><p class="q">Váha</p><div id="rateStatus"></div></div>
@@ -1052,12 +1071,16 @@ details.setsec[open]>summary{margin-bottom:12px}
           </details>
         </div>
 
-        <!-- DISCIPLÍNA -->
-        <div class="card span2" id="discCard">
-          <div class="th"><p class="q">Disciplína</p><div id="discStatus"></div></div>
-          <p class="dstreak" id="discStreak"></p>
-          <div class="dparts" id="discParts"></div>
-          <p class="wsub">Po týdnech <small>cíl 80 % a víc</small></p><div id="discChart"></div>
+        <!-- BĚH -->
+        <div class="card span2" id="runCard">
+          <div class="th"><p class="q">Běh</p><div id="runStatus"></div></div>
+          <div class="kpis k4" id="runStats"></div>
+          <p class="wsub">Km po týdnech <small>výrazná = hlavní běhy · šedá = ranní</small></p><div id="runChart"></div>
+          <details class="det">
+            <summary><span>Rekordy a poslední běhy</span><small>Detail</small></summary>
+            <div class="recs" id="runRecs"></div>
+            <p class="wsub">Poslední běhy</p><ul class="runlist" id="runList"></ul>
+          </details>
         </div>
 
         <!-- PŮLMARATON + ZÁTĚŽ -->
@@ -1069,19 +1092,7 @@ details.setsec[open]>summary{margin-bottom:12px}
         <div class="card span2" id="loadCard">
           <div class="th"><p class="q">Zátěž</p><div id="loadStatus"></div></div>
           <div class="kpis" id="loadStats"></div>
-          <p class="wsub">Po týdnech <small>výrazná = gym · šedá = běh · náročnost × minuty</small></p><div id="loadChart"></div>
-        </div>
-
-        <!-- BĚH -->
-        <div class="card span2" id="runCard">
-          <div class="th"><p class="q">Běh</p><div id="runStatus"></div></div>
-          <div class="kpis k4" id="runStats"></div>
-          <p class="wsub">Km po týdnech <small>posledních 8 týdnů · tmavý = tento týden</small></p><div id="runChart"></div>
-          <details class="det">
-            <summary><span>Rekordy a poslední běhy</span><small>Detail</small></summary>
-            <div class="recs" id="runRecs"></div>
-            <p class="wsub">Poslední běhy</p><ul class="runlist" id="runList"></ul>
-          </details>
+          <p class="wsub">Po týdnech <small>výrazná = gym · šedá = běh</small></p><div id="loadChart"></div>
         </div>
 
         <!-- JÍDLO -->
@@ -1278,7 +1289,6 @@ details.setsec[open]>summary{margin-bottom:12px}
         <div class="hint" style="margin:0 0 10px">Stáhne všechna tvoje data do souboru (dny, cviky, běhy, poznámky, nastavení). Nahrání zálohy jen doplní, nic nesmaže.</div>
         <div class="row"><button type="button" class="btn" id="bkDown">Stáhnout zálohu</button><button type="button" class="btn ghost" id="bkUp">Nahrát zálohu</button><input id="bkFile" type="file" accept="application/json,.json" hidden></div>
         <div class="hint" id="bkMsg" style="margin-top:10px"></div>
-        <p class="wsub">Historie dní</p>
         <details class="det histcard" id="histCard">
         <summary><span class="sec-t" style="margin:0">Historie dní</span><small>Otevřít</small></summary>
         <div class="hist" id="histList"></div>
@@ -1313,7 +1323,7 @@ details.setsec[open]>summary{margin-bottom:12px}
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-<script src="app.js?v=42"></script>
+<script src="app.js?v=43"></script>
 <script type="module" src="ai.js?v=24"></script>
 </body>
 </html>

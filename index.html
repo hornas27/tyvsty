@@ -826,6 +826,22 @@ details.setsec[open]>summary{margin-bottom:12px}
 .rnow{position:absolute;top:-4px;bottom:-4px;width:3px;border-radius:2px;background:var(--warn);transform:translateX(-1px)}
 .racenow{margin:0;font-size:14px;line-height:1.5}
 #loadChart text{font-size:10px;fill:var(--soft)}
+/* disciplína */
+.discline{display:flex;align-items:center;gap:12px;margin:14px 0 0;padding:10px 12px;border-radius:12px;background:var(--bg)}
+.discline[hidden]{display:none}
+.discline b{display:block;font-size:14px}
+.discline small{display:block;color:var(--soft);font-size:12.5px}
+.dscore{font-family:var(--f-display);font-weight:900;font-size:26px;line-height:1;flex:none;min-width:62px}
+.dscore.good{color:var(--good)}.dscore.warn{color:var(--warn)}.dscore.bad{color:var(--bad)}.dscore.none{color:var(--soft)}
+.dstreak{margin:0 0 12px;font-size:15px}
+.dstreak b{font-family:var(--f-display);font-weight:900;font-size:26px}
+.dstreak small{color:var(--soft)}
+.dparts{display:flex;flex-direction:column;gap:8px}
+.dpart{display:grid;grid-template-columns:72px minmax(0,1fr) 110px;gap:10px;align-items:center;font-size:13.5px}
+.dpart i{display:block;height:8px;border-radius:99px;background:var(--bg);overflow:hidden}
+.dpart i b{display:block;height:100%;background:var(--ink);border-radius:99px}
+.dpart small{color:var(--soft);font-size:12px;text-align:right}
+#discChart text{font-size:10px;fill:var(--soft)}
 </style>
 </head>
 <body>
@@ -878,6 +894,7 @@ details.setsec[open]>summary{margin-bottom:12px}
 
       <div class="card coach" id="coachCard" hidden>
         <div class="cready" id="coachReady"></div>
+        <div class="discline" id="discLine" hidden></div>
         <p class="lbl" style="margin:14px 0 2px">Dnešní plán</p>
         <div id="coachPlan"></div>
         <div id="coachWatchWrap"><p class="lbl" style="margin:14px 0 8px">Kouč hlídá</p><div class="cwatch" id="coachWatch"></div></div>
@@ -1033,6 +1050,14 @@ details.setsec[open]>summary{margin-bottom:12px}
             <p class="wsub">Rekordy</p>
             <div class="recs" id="recordsBox"></div>
           </details>
+        </div>
+
+        <!-- DISCIPLÍNA -->
+        <div class="card span2" id="discCard">
+          <div class="th"><p class="q">Disciplína</p><div id="discStatus"></div></div>
+          <p class="dstreak" id="discStreak"></p>
+          <div class="dparts" id="discParts"></div>
+          <p class="wsub">Po týdnech <small>cíl 80 % a víc</small></p><div id="discChart"></div>
         </div>
 
         <!-- PŮLMARATON + ZÁTĚŽ -->
@@ -1288,7 +1313,7 @@ details.setsec[open]>summary{margin-bottom:12px}
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-<script src="app.js?v=40"></script>
+<script src="app.js?v=41"></script>
 <script type="module" src="ai.js?v=23"></script>
 </body>
 </html>

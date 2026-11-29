@@ -1316,6 +1316,64 @@
     $("raceNow").innerHTML = ph.id === "post" ? "<b>Po závodě.</b> Dva týdny regenerace, pak nový cíl." : `<b>${esc(ph.name)}</b> · zbývá ${ph.days} ${dni(ph.days)} (${ph.weeks} týd.)<br>Běh: ${esc(ph.goal)}.<br>Gym: ${esc(ph.gym)}.`;
   }
 
+  // ---------- disciplína: skóre týdne (tréninky 40 %, návyky 30 %, jídlo 15 %, spánek 15 %), série týdnů, skluz ----------
+  // hodnotí uzavřené dny (do včerejška); v pondělí ráno, kdy žádný není, vezme dnešek
+  function disciplineWeek(mon) {
+    const tk = todayKey(), s = state.settings, all = [0, 1, 2, 3, 4, 5, 6].map(i => addDays(mon, i));
+    let ks = all.filter(k => k < tk && !pauseOf(k));
+    if (!ks.length && all.includes(tk) && !pauseOf(tk)) ks = [tk];
+    if (!ks.length) return null;
+    const done = mon < mondayOf(tk);
+    let trN = 0, trOf = 0, hN = 0, hOf = 0, kN = 0, slN = 0;
+    ks.forEach(k => {
+      const d = state.days[k] || {}, p = planOf(k);
+      if (!p.optional) { trOf++; if (d.training) trN++; }
+      habitsFor(k).forEach(h => { hOf++; if ((d.habits || {})[h.k]) hN++; });
+      if (d.kcal != null && d.kcal >= s.kcalTarget) kN++;
+      const b = bedMin(d.bed); if (b != null && b <= SLEEP_WIN[1]) slN++;
+    });
+    if (done) weeklyFor(addDays(mon, 6)).forEach(h => { const paused = all.filter(k => pauseOf(k)).length; const need = Math.max(0, Math.round(h.perWeek * (7 - paused) / 7)); hOf += need; hN += Math.min(need, weeklyCount(h, mon)); });
+    const parts = [["Tréninky", trOf ? trN / trOf : null, 40, trN + "/" + trOf], ["Návyky", hOf ? hN / hOf : null, 30, Math.round(hOf ? hN / hOf * 100 : 0) + " %"], ["Jídlo", kN / ks.length, 15, kN + "/" + ks.length + " dní"], ["Spánek", slN / ks.length, 15, slN + "/" + ks.length + " do 23:30"]];
+    const av = parts.filter(x => x[1] != null), w = av.reduce((a, x) => a + x[2], 0);
+    const score = w ? Math.round(av.reduce((a, x) => a + x[1] * x[2], 0) / w * 100) : null;
+    return { score, parts, days: ks.length, trN, trOf, done };
+  }
+  // týdny v řadě se všemi tréninky (pauza nepřeruší, čistě pauzový týden se přeskočí)
+  function weekStreak() {
+    const tk = todayKey(); let n = 0, best = 0, run = 0;
+    const first = Object.keys(state.days).sort()[0]; if (!first) return { cur: 0, best: 0 };
+    const weeks = []; for (let m = mondayOf(first); m < mondayOf(tk); m = addDays(m, 7)) weeks.push(m);
+    weeks.forEach(m => { const dw = disciplineWeek(m); if (!dw || !dw.trOf) return; if (dw.trN >= dw.trOf) { run++; best = Math.max(best, run); } else run = 0; });
+    n = run;
+    const cw = disciplineWeek(mondayOf(tk)), curDone = cw && cw.trOf && [0, 1, 2, 3, 4, 5, 6].every(i => { const k = addDays(mondayOf(tk), i); return pauseOf(k) || planOf(k).optional || (state.days[k] || {}).training; });
+    if (curDone) { n++; best = Math.max(best, n); }
+    return { cur: n, best };
+  }
+  const discCls = v => v == null ? "none" : v >= 80 ? "good" : v >= 60 ? "warn" : "bad";
+  // co se včera nepovedlo (pro pravidlo „nikdy 2× po sobě“)
+  function missedOn(k) {
+    if (pauseOf(k) || k >= todayKey()) return null;
+    const first = Object.keys(state.days).sort()[0]; if (!first || k < first) return null; // před prvním zápisem nic nehodnotit
+    const d = state.days[k] || {}, p = planOf(k), s = state.settings, out = { habits: habitsFor(k).filter(h => !(d.habits || {})[h.k]), training: !p.optional && !d.training, kcal: d.kcal == null || d.kcal < s.kcalTarget };
+    out.bad = out.training || out.habits.length > habitsFor(k).length / 2;
+    return out;
+  }
+  function renderDiscLine() {
+    const tk = todayKey(), dw = disciplineWeek(mondayOf(tk)), ws = weekStreak(), el = $("discLine");
+    if (!dw || dw.score == null) { el.hidden = true; return; }
+    el.hidden = false;
+    el.innerHTML = `<span class="dscore ${discCls(dw.score)}">${dw.score} %</span><span><b>Disciplína tento týden</b><small>${ws.cur ? ws.cur + " " + (ws.cur === 1 ? "týden" : ws.cur < 5 ? "týdny" : "týdnů") + " v řadě všechny tréninky" : "série týdnů: začni tenhle"}</small></span>`;
+  }
+  function renderDiscCard() {
+    const tk = todayKey(), mon = mondayOf(tk), dw = disciplineWeek(mon), ws = weekStreak();
+    const weeks = [7, 6, 5, 4, 3, 2, 1, 0].map(i => { const m = addDays(mon, -7 * i), x = disciplineWeek(m); return { m, v: x ? x.score : null }; });
+    $("discStatus").innerHTML = `<span class="status ${discCls(dw && dw.score)}">${dw && dw.score != null ? dw.score + " %" : "Sbírám data"}</span>`;
+    $("discParts").innerHTML = dw ? dw.parts.map(p => `<div class="dpart"><span>${p[0]}</span><i><b style="width:${p[1] == null ? 0 : Math.round(p[1] * 100)}%"></b></i><small>${p[1] == null ? "—" : esc(p[3])}</small></div>`).join("") : "";
+    $("discStreak").innerHTML = `<b>${ws.cur}</b> ${ws.cur === 1 ? "týden" : ws.cur >= 2 && ws.cur <= 4 ? "týdny" : "týdnů"} v řadě všechny tréninky <small>· rekord ${ws.best}</small>`;
+    const W = Math.max(280, $("discChart").clientWidth || 320), H = 130, B = 20, T = 14, bw = W / weeks.length;
+    $("discChart").innerHTML = weeks.some(w => w.v != null) ? `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Disciplína po týdnech"><line x1="0" x2="${W}" y1="${(T + (H - B - T) * 0.2).toFixed(1)}" y2="${(T + (H - B - T) * 0.2).toFixed(1)}" stroke="var(--line)" stroke-dasharray="4 3"/>${weeks.map((w, i) => { const h = (H - B - T) * (w.v || 0) / 100, x = i * bw + bw * 0.2, y = H - B - h; return (w.v != null ? `<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${(bw * 0.6).toFixed(1)}" height="${Math.max(h, 1).toFixed(1)}" rx="3" fill="var(--${w.v >= 80 ? "good" : w.v >= 60 ? "warn" : "bad"})"><title>${fmtShort(w.m)}: ${w.v} %</title></rect><text x="${(x + bw * 0.3).toFixed(1)}" y="${(y - 3).toFixed(1)}" text-anchor="middle">${w.v}</text>` : "") + `<text x="${(x + bw * 0.3).toFixed(1)}" y="${H - 5}" text-anchor="middle">${fmtShort(w.m)}</text>`; }).join("")}</svg>` : `<p class="empty">Skóre se počítá z uzavřených dní. Zítra tu bude první číslo.</p>`;
+  }
+
   // ---------- JÍDLO (foto / text → AI odhad → seznam jídel) ----------
   const food = { pending: null, img: null, text: "", src: "", editId: null, busy: false, dayKey: null, delArm: null };
   const mealsOf = d => Array.isArray(d.meals) ? d.meals : [];
@@ -1688,6 +1746,7 @@
     renderSleepCard();
     renderRunCard();
     renderLoadCard();
+    renderDiscCard();
     renderRaceCard();
 
     // charts
@@ -1743,6 +1802,11 @@
     if (pz && pz.type === "sick") return sickPlan(k);
     const d = state.days[k] || {}, s = state.settings, p = planOf(k), pt = proteinTarget(), out = [];
     if (pz) return vacPlan(k, pz);
+    const ym = k === todayKey() ? missedOn(addDays(k, -1)) : null;
+    if (ym) {
+      ym.habits.slice(0, 2).forEach(h => out.push({ done: !!(d.habits || {})[h.k], t: "Nikdy 2× po sobě: " + (h.s || h.t), s: "včera vynecháno, dnes ho dej jako první" }));
+      if (ym.training) out.push({ done: !!d.training || (p.optional ? null : false), t: "Včerejší trénink vypadl", s: p.optional ? "dnes je volitelný běh, ideální ho dát" : "nenaháněj ho, ale dnešní dej určitě" });
+    }
     const bs = backFrom(k, "sick", 3), bv = backFrom(k, "vac", 2);
     if (bs) out.push({ done: null, t: "Návrat po nemoci · den " + daysBetween(bs.to, k) + "/3", s: p.type === "gym" ? "Váhy na ~80 %, ať se tělo rozjede." : "Běž jen lehce, v konverzačním tempu." });
     else if (bv) out.push({ done: null, t: "Vítej zpět z dovolené", s: "Váhy navazují na dobu před dovolenou. Jedeme." });
@@ -1806,6 +1870,11 @@
     weeklyFor(k).forEach(h => { const n = weeklyCount(h, k), need = h.perWeek - n; if (need > 0 && need >= left) probs.push({ id: "week-" + h.k, lvl: need > left ? "bad" : "warn", t: h.t + ": " + n + "/" + h.perWeek, s: need > left ? "Tento týden už to nedáš. Příští týden začni hned v pondělí." : "Zbývá " + left + " " + dni(left) + " a potřebuješ " + need + "×. Bez výmluv." }); });
     const wg = (s.weekGoals || {})[mondayOf(k)], gp = goalProgress(wg, mondayOf(k));
     if (gp && gp.n < gp.of && gp.of - gp.n >= gp.left) probs.push({ id: "goal-" + mondayOf(k), lvl: gp.of - gp.n > gp.left ? "bad" : "warn", t: "Cíl týdne v ohrožení: " + gp.n + "/" + gp.of, s: gp.of - gp.n > gp.left ? "Tento týden už ho nedáš. V neděli si dej realističtější." : "Už nemáš rezervu. Každý zbývající den se počítá." });
+    // disciplína: 2 dny po sobě skluz, skóre padá
+    const m1 = missedOn(addDays(k, -1)), m2 = missedOn(addDays(k, -2));
+    if (m1 && m2 && m1.bad && m2.bad) probs.push({ id: "slip-" + k, lvl: "bad", t: "2 dny po sobě skluz", s: "Dnes jedna věc: " + (planOf(k).optional || pauseOf(k) ? "všechny návyky" : planName(planOf(k))) + ". Nic víc, jen to dotáhni." });
+    const dwNow = disciplineWeek(mondayOf(k)), dwPrev = disciplineWeek(addDays(mondayOf(k), -7));
+    if (dwNow && dwPrev && dwNow.days >= 3 && dwNow.score != null && dwPrev.score != null && dwNow.score < dwPrev.score - 15) probs.push({ id: "discdrop-" + mondayOf(k), lvl: "warn", t: "Disciplína padá: " + dwNow.score + " % (minule " + dwPrev.score + " %)", s: "Do neděle ještě stihneš otočit. Začni dnešním plánem." });
     // zátěž (gym + běh)
     const lr = loadRatio(k);
     if (lr && lr.r > 1.3) probs.push({ id: "load-hi-" + mondayOf(k), lvl: lr.r > 1.5 ? "bad" : "warn", t: "Zátěž roste rychle (" + nf1.format(lr.r) + "×)", s: "Posledních 7 dní je toho víc než obvykle. Dnes lehčeji nebo volno." });
@@ -1842,6 +1911,7 @@
       <div><p class="lbl">Připravenost</p><b class="rhead ${r.cls}">${r.head}</b><p class="rwhy">${esc(r.why)}</p><div class="facts">${r.facts.map(f => `<span>${f[0]} <b>${f[1]}</b></span>`).join("")}</div></div>`
       : `<div class="rempty"><p class="lbl">Připravenost</p><p class="rwhy">Zapiš, kdy jsi šel spát a vstal, a jak se cítíš. Kouč pak řekne, jestli dnes jet naplno.</p></div>`;
     $("coachPlan").innerHTML = coachPlan(k).map(t => `<div class="ctask"><i class="${t.done ? "y" : t.done === null ? "o" : ""}" aria-label="${t.done ? "hotovo" : t.done === null ? "večer" : "zbývá"}"></i><div><b>${esc(t.t)}</b><small>${esc(t.s)}</small></div></div>`).join("");
+    renderDiscLine();
     const w = coachWatch(k);
     $("coachWatchWrap").hidden = !w.length;
     $("coachWatch").innerHTML = w.map(x => `<div class="calert ${x.lvl}"><div><b>${esc(x.t)}</b><small>${esc(x.s)}</small></div><button type="button" class="linkbtn" data-snooze="${esc(x.id)}">Beru</button></div>`).join("");
@@ -1896,6 +1966,8 @@
   function reviewRows(st) {
     const s = state.settings, rows = [];
     const row = (t, v, c, say) => rows.push(`<div class="rvrow"><div class="rvh"><span class="lbl">${t}</span><span class="status ${c}">${{ good: "Dobře", warn: "Pozor", bad: "Slabé", none: "Málo dat" }[c]}</span></div><b class="rvv">${v}</b><p>${say}</p></div>`);
+    const dwr = disciplineWeek(st.mon);
+    if (dwr && dwr.score != null) row("Disciplína", dwr.score + " %", discCls(dwr.score), dwr.parts.filter(p => p[1] != null).map(p => p[0] + " " + p[3]).join(" · ") + ".");
     const wc = weekChange(st.ww.ch);
     row("Váha", st.ww.avg != null ? nf1.format(st.ww.avg) + " kg" + (st.ww.ch != null ? " · " + wc.v : "") : "—", st.ww.ch == null ? "none" : wc.c,
       st.ww.ch == null ? "Na srovnání chybí vážení z minulého týdne." : wc.c === "good" ? "Ideální tempo objemu. Jídlo sedí." : st.ww.ch < 0.25 ? "Pod tempem. Přidej zhruba 200 kcal denně." : "Moc rychle. Uber zhruba 200 kcal.");

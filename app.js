@@ -1451,15 +1451,19 @@
     if (food.busy) return;
     const ai = DEMO ? demoAI : window.TVT_AI;
     if (!ai) { $("aiStatus").textContent = "AI se ještě načítá – zkus to za pár sekund."; return; }
-    food.busy = true; $("aiStatus").innerHTML = '<span class="spin"></span> Odhaduji…'; $("aiRedo").disabled = $("aiAdd").disabled = true;
+    food.busy = true; $("aiRedo").disabled = $("aiAdd").disabled = true;
+    const t0 = Date.now(), tick = () => { const s = Math.round((Date.now() - t0) / 1000); $("aiStatus").innerHTML = '<span class="spin"></span> Odhaduji… ' + s + ' s' + (s >= 12 ? " · Gemini je teď pomalejší, ještě chvilku" : ""); };
+    tick(); const timer = setInterval(tick, 1000);
     try {
       const r = await ai.estimate({ image: food.img ? { data: food.img.data, mime: food.img.mime } : null, text: food.text, hint: $("ai-hint").value.trim() });
       if (!food.pending) return;
       openPending(food.src, r);
-      $("aiStatus").textContent = r.items && r.items.length ? "Odhad hotový – zkontroluj a případně uprav." : "Jídlo jsem nepoznal – doplň hodnoty ručně.";
+      const secs = Math.max(1, Math.round((Date.now() - t0) / 1000));
+      $("aiStatus").textContent = (r.items && r.items.length ? "Odhad hotový za " + secs + " s – zkontroluj a případně uprav." : "Jídlo jsem nepoznal – doplň hodnoty ručně.");
     } catch (e) {
       $("aiStatus").textContent = aiErrorText(e);
     } finally {
+      clearInterval(timer);
       food.busy = false; $("aiRedo").disabled = $("aiAdd").disabled = false;
     }
   }
@@ -1487,11 +1491,14 @@
       const f = e.target.files && e.target.files[0]; e.target.value = "";
       if (!f) return;
       closePending();
-      try { food.img = await compressImage(f); } catch (err) { $("aiStatus").textContent = "Fotku se nepodařilo načíst."; return; }
+      try { food.img = await compressImage(f, 768); } catch (err) { $("aiStatus").textContent = "Fotku se nepodařilo načíst."; return; }
       openPending("foto"); runEstimate();
     };
     $("f-photo").addEventListener("change", onPhoto);
     $("f-gallery").addEventListener("change", onPhoto);
+    // předehřát AI už při klepnutí na foťák / galerii / popis (než vybereš fotku)
+    const warmAI = () => { if (!DEMO && window.TVT_AI && window.TVT_AI.warm) window.TVT_AI.warm(); };
+    ["f-photo", "f-gallery", "btnText"].forEach(id => $(id).addEventListener("click", warmAI));
     $("btnText").onclick = () => { closePending(); $("textBox").hidden = false; $("f-foodText").focus(); };
     $("btnTextGo").onclick = () => {
       const t = $("f-foodText").value.trim(); if (!t) { $("f-foodText").focus(); return; }

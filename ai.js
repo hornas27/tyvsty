@@ -1,6 +1,6 @@
 // Ty vs. Ty – odhad jídla přes Gemini (Firebase AI Logic). Načítá se jako ES modul.
 import { initializeApp } from "https://www.gstatic.com/firebasejs/12.19.0/firebase-app.js";
-import { initializeAppCheck, ReCaptchaEnterpriseProvider } from "https://www.gstatic.com/firebasejs/12.19.0/firebase-app-check.js";
+import { initializeAppCheck, ReCaptchaEnterpriseProvider, getToken } from "https://www.gstatic.com/firebasejs/12.19.0/firebase-app-check.js";
 import { getAI, getGenerativeModel, GoogleAIBackend } from "https://www.gstatic.com/firebasejs/12.19.0/firebase-ai.js";
 
 // Zkouší modely postupně – když jeden Google vypne, přejde se na další.
@@ -16,14 +16,15 @@ Vrať POUZE JSON přesně v tomto tvaru (žádný další text):
 Hodnoty kcal a gramy živin zaokrouhli na celá čísla; součty musí odpovídat položkám.
 Když na fotce není jídlo, vrať prázdné items, nuly a do note napiš proč.`;
 
-let ai = null, modelIdx = 0; // modelIdx posune jen model, který přestal existovat
+let ai = null, appCheck = null, modelIdx = 0; // modelIdx posune jen model, který přestal existovat
+const noThink = new Set(); // modely, které nastavení přemýšlení neberou
 
 function getAi() {
   if (ai) return ai;
   const app = initializeApp(window.FIREBASE_CONFIG, "tvt-ai");
   const key = window.RECAPTCHA_SITE_KEY;
   if (key && !String(key).startsWith("VLOZ")) {
-    initializeAppCheck(app, { provider: new ReCaptchaEnterpriseProvider(key), isTokenAutoRefreshEnabled: true });
+    appCheck = initializeAppCheck(app, { provider: new ReCaptchaEnterpriseProvider(key), isTokenAutoRefreshEnabled: true });
   }
   ai = getAI(app, { backend: new GoogleAIBackend() });
   return ai;
@@ -47,20 +48,31 @@ function parse(text) {
   };
 }
 
-// zkouší modely postupně; při přetížení / limitu jde na další
-async function runModels(parts, temperature) {
+// předehřátí: inicializace + token App Check dopředu, ať první odhad nečeká na reCAPTCHA
+let warmP = null;
+function warm() {
+  if (!warmP) warmP = Promise.resolve().then(() => { getAi(); return appCheck ? getToken(appCheck).catch(() => null) : null; }).catch(() => null);
+  return warmP;
+}
+// zkouší modely postupně; při přetížení / limitu / vypršení času jde na další
+// opts.fast = bez přemýšlení modelu (rychlé úlohy: jídlo, čtení screenshotu); opts.timeout = limit na 1 pokus (ms)
+async function runModels(parts, temperature, opts = {}) {
   let lastErr;
   for (let i = modelIdx; i < MODELS.length; i++) {
+    const think = opts.fast && !noThink.has(MODELS[i]);
     try {
-      const model = getGenerativeModel(getAi(), { model: MODELS[i], generationConfig: { responseMimeType: "application/json", temperature } });
-      const res = await model.generateContent(parts);
+      const generationConfig = { responseMimeType: "application/json", temperature };
+      if (think) generationConfig.thinkingConfig = { thinkingLevel: "MINIMAL" };
+      const model = getGenerativeModel(getAi(), { model: MODELS[i], generationConfig });
+      const res = await model.generateContent(parts, opts.timeout ? { timeout: opts.timeout } : undefined);
       return { text: res.response.text(), model: MODELS[i] };
     } catch (e) {
       lastErr = e;
       const msg = String((e && (e.message || e.code)) || e);
+      if (think && /thinking/i.test(msg)) { noThink.add(MODELS[i]); i--; continue; } // model nastavení nebere → stejný model znovu bez něj
       if (/not[ _-]?found|\[404|is not supported|unsupported model|does not exist/i.test(msg)) { modelIdx = Math.min(i + 1, MODELS.length - 1); continue; }
-      // přetížený model nebo vyčerpaný limit daného modelu → zkus další model
-      if (/high demand|overloaded|unavailable|try again later|\[50[0-4]|\[429|quota|resource.?exhausted|rate.?limit/i.test(msg)) continue;
+      // přetížený model, vyčerpaný limit nebo vypršel čas → zkus další model
+      if (/high demand|overloaded|unavailable|try again later|\[50[0-4]|\[429|quota|resource.?exhausted|rate.?limit|timeout|timed out|aborted|deadline/i.test(msg)) continue;
       break; // jiná chyba (App Check, síť…) – další model by nepomohl
     }
   }
@@ -72,8 +84,9 @@ async function estimate({ image, text, hint }) {
   if (text) parts.push("Popis jídla od uživatele: " + text);
   if (hint) parts.push("Upřesnění od uživatele (má přednost): " + hint);
   if (image) parts.push({ inlineData: { data: image.data, mimeType: image.mime } });
-  const r = await runModels(parts, 0.2);
-  return { ...parse(r.text), model: r.model };
+  const t0 = Date.now();
+  const r = await runModels(parts, 0.2, { fast: true, timeout: 25000 });
+  return { ...parse(r.text), model: r.model, ms: Date.now() - t0 };
 }
 
 // ---------- běžecký trenér ----------
@@ -139,10 +152,12 @@ Vrať POUZE JSON:
 Když to není záznam běhu, dej "isRun": false.`;
 async function runFromImages(images) {
   const parts = [SHOT_TASK, ...images.map(im => ({ inlineData: { data: im.data, mimeType: im.mime } }))];
-  const r = await runModels(parts, 0);
+  const r = await runModels(parts, 0, { fast: true, timeout: 30000 });
   const j = JSON.parse(String(r.text).trim().replace(/^```(?:json)?/i, "").replace(/```$/, "").trim());
   const pos = v => { const x = Number(String(v == null ? "" : v).replace(",", ".")); return isFinite(x) && x > 0 ? x : null; };
   return { isRun: j.isRun !== false, km: pos(j.km), time: j.time ? txt(j.time, 12) : null, hr: pos(j.hr), hrMax: pos(j.hrMax), pace: j.pace ? txt(j.pace, 12) : null, cadence: pos(j.cadence), elevation: pos(j.elevation), calories: pos(j.calories), date: /^\d{4}-\d{2}-\d{2}$/.test(j.date || "") ? j.date : null, splits: j.splits ? txt(j.splits, 300) : null, other: j.other ? txt(j.other, 300) : null, model: r.model };
 }
 
-window.TVT_AI = { estimate, runPlan, runReview, runAsk, runFromImages };
+window.TVT_AI = { estimate, runPlan, runReview, runAsk, runFromImages, warm };
+// předehřát chvíli po načtení (nezdržuje start appky)
+setTimeout(() => { if (window.FIREBASE_CONFIG && !String(window.FIREBASE_CONFIG.apiKey || "").startsWith("VLOZ")) warm(); }, 4000);

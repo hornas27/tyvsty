@@ -14,7 +14,7 @@ Osobní PWA tracker Marka (váha, kcal, bílkoviny, spánek, energie, trénink a
 ## Stack
 - Vanilla JS, žádný build. `index.html` (HTML + veškeré CSS), `app.js` (celá logika v jednom IIFE), `ai.js` (ES modul, odhad jídla), `pdf.js` (PDF report, jsPDF z `vendor/`), `sw.js` (service worker), `config.js`, `manifest.json`.
 - Firebase **compat SDK 10.12.2** (auth + firestore, `enablePersistence`) z gstatic. Přihlášení e-mail/heslo, registrace v Auth vypnutá (jen Markův účet).
-- AI: Firebase AI Logic v `ai.js` (modulární SDK 12.19.0, App Check reCAPTCHA Enterprise, klíč v `config.js`). Řetěz modelů s fallbackem v `MODELS`.
+- AI: Firebase AI Logic v `ai.js` (modulární SDK 12.19.0, App Check reCAPTCHA Enterprise, klíč v `config.js`). Řetěz modelů s fallbackem v `MODELS`. Rychlé úlohy (jídlo, čtení screenshotu) jdou přes `runModels(parts, t, { fast: true, timeout })`: `thinkingConfig.thinkingLevel = "MINIMAL"` (model, který ho nebere, se zapamatuje v `noThink` a zkusí se znovu bez něj) a limit 25–30 s na pokus, pak další model (výchozí limit SDK je 180 s). `warm()` předehřeje App Check token (4 s po startu a při klepnutí na foťák/galerii/popis). Fotka jídla 768 px. Odhad ukazuje stopky a „hotovo za X s“.
 - Fonty self-hosted v `fonts/` (Big Shoulders Display 800/900, DM Sans 400/500/700; DejaVu pro PDF).
 
 ## Data (Firestore, vše pod `users/{uid}`)
@@ -53,7 +53,7 @@ Osobní PWA tracker Marka (váha, kcal, bílkoviny, spánek, energie, trénink a
 - `index.html` načítá `config.js?v=N`, `app.js?v=N`, `ai.js?v=N`, ikony `?v=N`. Při změně souboru **zvyš jeho `?v=`** (jinak telefon drží starý JS s novým HTML).
 - `sw.js`: `CACHE = "tvt-vN"` – **zvyš při každém nasazení**. Same-origin network-first, `ignoreSearch` fallback; `LIBS` (`tvt-libs-1`, gstatic firebase) cache-first a zůstává napříč verzemi.
 - `manifest.json` se v `index.html` odkazuje **bez** `?v=` (jinak se rozbije aktualizace WebAPK ikony).
-- Aktuálně: app.js v41, config v20, ai v23, `CACHE = "tvt-v43"`.
+- Aktuálně: app.js v42, config v20, ai v24, `CACHE = "tvt-v44"`.
 
 ## Nasazení
 1. Změny + testy (níže) + lint.
@@ -71,7 +71,7 @@ node run.js poznamky     # jen vybrané
 VERBOSE=1 node run.js    # vypíše i JSON výstupy
 npm run lint             # eslint 8 (0 chyb; 2 staré warningy jsou ok)
 ```
-Scénáře: core, navyky-export, ukladani-flush, pretizeni-mapa-rekordy, fatal-vs-demo, poznamky, ukoly-pripominky, google-kalendar, prohozeni-treninku, vaha-cviky, cviky-presun, kouc, bilance, cviky-upravy, bezecky-trener, beh-hlidac, ranni-beh, pauza, zjednoduseni, zatez, disciplina. Jsou to smoke testy (JSON výstup + kontrola chyb stránky), ne přesné asserty – po změně se podívej i na výstup a screenshoty v `tests/out/`.
+Scénáře: core, navyky-export, ukladani-flush, pretizeni-mapa-rekordy, fatal-vs-demo, poznamky, ukoly-pripominky, google-kalendar, prohozeni-treninku, vaha-cviky, cviky-presun, kouc, bilance, cviky-upravy, bezecky-trener, beh-hlidac, ranni-beh, pauza, zjednoduseni, zatez, disciplina, jidlo-ai. Jsou to smoke testy (JSON výstup + kontrola chyb stránky), ne přesné asserty – po změně se podívej i na výstup a screenshoty v `tests/out/`.
 Nejdřív vytvoř `.gitignore` s `tests/node_modules/` a `tests/out/`, ať se to necommitne.
 
 ## Design (Graphite, výchozí tmavý)

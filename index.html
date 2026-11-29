@@ -760,6 +760,28 @@ details.histcard[open]>summary{margin-bottom:10px}
 .undobar{position:fixed;left:16px;right:16px;bottom:calc(84px + env(safe-area-inset-bottom,0px));z-index:60;display:flex;align-items:center;justify-content:space-between;gap:12px;background:var(--ink);color:var(--bg);border-radius:12px;padding:10px 12px 10px 14px;font-size:14px;box-shadow:0 8px 24px rgba(0,0,0,.35);max-width:560px;margin:0 auto}
 .undobar button{background:none;border:0;color:var(--bg);font:inherit;font-weight:800;text-decoration:underline;cursor:pointer;min-height:36px;padding:0 6px}
 .undobar[hidden]{display:none}
+/* pauza: nemoc / dovolená */
+.banner.pause{background:var(--card);border:1px solid var(--line);border-left:3px solid var(--warn)}
+.banner.pause b{display:block;font-size:15px}
+.banner.pause small{display:block;color:var(--soft);font-size:12.5px}
+#pauseTrain{display:flex;flex-direction:column;gap:8px}
+#pauseTrain .pt-h{margin:0;font-weight:700;font-size:16px}
+#pauseTrain .pt-s{margin:0;font-size:13.5px;color:#3A3F44}
+#pauseTrain .pt-s:empty{display:none}
+.pt-ch{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px}
+.pt-ch .daychip[aria-pressed="true"]{background:#0B0C0D;color:#F0F0EC;border-color:#0B0C0D}
+.pt-ch .daychip[aria-pressed="true"] small{color:#C4C7C9}
+:root[data-theme="dark"] #pauseTrain .pt-s{color:var(--soft)}
+:root[data-theme="dark"] .pt-ch .daychip[aria-pressed="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+:root[data-theme="dark"] .pt-ch .daychip[aria-pressed="true"] small{color:var(--bg)}
+#psNow{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:10px 12px;border-radius:12px;background:var(--bg);margin-bottom:12px}
+#psNow[hidden]{display:none}
+#psType{display:flex;width:100%;margin-bottom:10px}
+#psType button{flex:1}
+.psrow{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.psrow .field{min-width:0}
+.psrow input{min-width:0;width:100%;font-size:15px;padding:10px}
+.lp{background:repeating-linear-gradient(45deg,var(--line) 0 2px,transparent 2px 4px);outline:1px solid var(--line);outline-offset:-1px}
 </style>
 </head>
 <body>
@@ -815,6 +837,7 @@ details.histcard[open]>summary{margin-bottom:10px}
         <div id="coachPlan"></div>
         <div id="coachWatchWrap"><p class="lbl" style="margin:14px 0 8px">Kouč hlídá</p><div class="cwatch" id="coachWatch"></div></div>
       </div>
+      <div class="banner pause" id="pauseBanner" hidden><span id="pauseTxt"></span><button type="button" class="btn sm" id="pauseEnd">Už jsem zdravý</button></div>
       <div class="banner" id="sumBanner" hidden><span>Uzavři týden a dej si cíl na další.</span><button type="button" class="btn sm" id="sumBannerBtn">Bilance týdne</button></div>
       <div class="card" id="taskCard" hidden><p class="sec-t">Úkoly na dnes</p><ul class="tasklist" id="taskList"></ul></div>
       <div class="banner run" id="runBanner" hidden><span id="runBannerTxt">Vlož běhy na tento týden</span><button type="button" class="btn sm" id="runBannerBtn">Vložit týden</button></div>
@@ -852,8 +875,9 @@ details.histcard[open]>summary{margin-bottom:10px}
 
       <div class="card blk-train">
         <p class="sec-t">Trénink</p>
+        <div id="pauseTrain" hidden></div>
         <div class="checks" id="trainBox"></div>
-        <div class="swaprow"><label for="swapSel" class="sr">Prohodit trénink s jiným dnem v týdnu</label><select id="swapSel"></select><button type="button" class="linkbtn" id="swapReset" hidden>Vrátit týden</button></div>
+        <div class="swaprow" id="swaprow"><label for="swapSel" class="sr">Prohodit trénink s jiným dnem v týdnu</label><select id="swapSel"></select><button type="button" class="linkbtn" id="swapReset" hidden>Vrátit týden</button></div>
         <button type="button" class="btn ghost sm" id="openPlan" style="margin-top:10px">Upravit plán týdne</button>
         <ol class="exl" id="exList" hidden></ol>
         <div class="field" id="runField" hidden style="margin-top:12px"><label for="f-run">Plán běhu (od trenéra nebo z Gemini)</label><textarea id="f-run" placeholder="Např. 10 min rozklus, 6× 2 min rychle / 2 min klus, 10 min výklus"></textarea>
@@ -1139,6 +1163,20 @@ details.histcard[open]>summary{margin-bottom:10px}
         <div class="row" style="margin-top:10px"><button class="btn" id="copyEx">Kopírovat</button><span class="hint" id="copyMsg"></span></div>
       </div>
 
+      <div class="card" id="pauseCard">
+        <p class="sec-t">Pauza · nemoc nebo dovolená</p>
+        <div class="hint" style="margin:0 0 12px">Během pauzy se nic nepočítá jako vynechané, série návyků se nepřeruší a kouč přepne na jiný plán.</div>
+        <div id="psNow" hidden></div>
+        <div class="seg" id="psType" role="group" aria-label="Typ pauzy"><button type="button" data-t="sick" aria-pressed="true">Nemoc</button><button type="button" data-t="vac" aria-pressed="false">Dovolená</button></div>
+        <div class="psrow">
+          <div class="field"><label for="psFrom">Od</label><input id="psFrom" type="date"></div>
+          <div class="field" id="psToWrap"><label for="psTo">Do</label><input id="psTo" type="date"></div>
+        </div>
+        <div class="field" id="psPerWrap" hidden style="margin-top:10px"><label for="psPer">Tréninků týdně (cokoli)</label><select id="psPer"><option value="2">2× týdně</option><option value="3" selected>3× týdně</option><option value="4">4× týdně</option><option value="5">5× týdně</option></select></div>
+        <div class="row" style="margin-top:12px"><button type="button" class="btn" id="psSave">Zapnout pauzu</button><span class="hint" id="psMsg" style="margin:0"></span></div>
+        <ul class="chlist" id="psList" style="margin-top:12px"></ul>
+      </div>
+
       <div class="card">
         <p class="sec-t">Plán tréninků</p>
         <div class="hint" style="margin:0 0 10px">Přesun, kopie, úprava a mazání cviků, prohození dnů a běhy. Pro tento týden i natrvalo.</div>
@@ -1183,7 +1221,7 @@ details.histcard[open]>summary{margin-bottom:10px}
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-<script src="app.js?v=37"></script>
+<script src="app.js?v=38"></script>
 <script type="module" src="ai.js?v=22"></script>
 </body>
 </html>

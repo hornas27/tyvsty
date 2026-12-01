@@ -3,7 +3,7 @@ const { chromium } = require('playwright'); const SP = process.env.OUT;
 (async () => { const b = await chromium.launch(); const ctx = await b.newContext({ viewport: { width: 390, height: 844 } }); const p = await ctx.newPage(); await p.clock.install({ time: new Date(process.env.FAKE_NOW) });
   const errs = []; p.on('pageerror', e => errs.push(e.message));
   await p.goto(process.env.DEMO_URL); await p.evaluate(() => localStorage.clear()); await p.reload(); await p.waitForTimeout(800);
-  await p.click('nav.tabs button[data-view="notes"]'); await p.waitForTimeout(400);
+  await p.click('nav.tabs button[data-view="notes"]'); await p.click('#nvSeg [data-m="notes"]'); await p.waitForTimeout(400);
   const o = {};
   o.folders = await p.$$eval('#folderBar .fchip', e => e.map(x => x.textContent.trim()));
   o.activeHead = await p.textContent('#noteHead');

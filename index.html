@@ -875,22 +875,41 @@ details.setsec[open]>summary{margin-bottom:12px}
 .cday.on,.cday.on.out.past{border-color:var(--ink);opacity:1}
 .calleg{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:10px;font-size:11.5px;color:var(--soft)}
 .calleg span{display:inline-flex;align-items:center;gap:6px}.calleg i{margin:0;background:none}
-.calbar{display:flex;align-items:center;justify-content:flex-end;gap:8px;margin-top:12px;flex-wrap:wrap}
+.calbar{display:flex;align-items:center;justify-content:center;gap:8px;margin-top:12px;flex-wrap:wrap}
 .calbar .hint{flex:1;min-width:130px;margin:0}.calbar .hint.warn{color:var(--warn)}
 .caldays{margin:4px 0 0;font-size:14px;color:var(--soft)}
 .calfw{margin:10px 0 0;padding:10px 12px;border-radius:10px;background:var(--bg);font-size:14px}
-.callist{list-style:none;margin:10px 0 0;padding:0}
+.callist{list-style:none;margin:10px 0 0;padding:0}.callist .cev:first-child{border-top:0}
+.nvseg{display:flex;width:100%}.nvseg button{flex:1;min-height:44px;font-size:15px}
+.tkform textarea{min-height:48px;resize:none}.tkform.open textarea{min-height:76px}
+.tkmore{display:none}.tkform.open .tkmore{display:flex;flex-direction:column;gap:12px;margin-top:12px}
+.tkdays{display:flex;flex-wrap:wrap;gap:6px}.tkdays .fchip{min-height:40px;padding:0 13px;font-size:13.5px}
+.tkform input[type=date],.tkform input[type=time],.tkform select{width:100%;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:12px;padding:10px 12px;font:inherit;font-size:16px;min-height:44px}
+.tkrow{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;align-items:end}.tkrow .switch{min-height:44px;margin:0}
+.tkform .hint{margin:0}.tkform .hint:empty{display:none}.hint.warn{color:var(--warn)}
+.agd{padding:14px 16px}.agd.empty{padding:11px 16px}.agenda{gap:8px}
+.agd.late{border-left:3px solid var(--bad)}
+.agh{display:flex;align-items:baseline;gap:8px}.agh b{font-family:var(--f-display);font-weight:900;font-size:23px;line-height:1.1}
+.agh span{color:var(--soft);font-size:13px}.agh em,.agsec em{margin-left:auto;font-style:normal;font-size:13px;font-weight:700;color:var(--soft);text-align:right}
+.agh em.good{color:var(--good)}.agh em.warn{color:var(--warn)}.agh em.bad{color:var(--bad)}
+.agd.empty .agh b{font-size:18px;font-weight:800}
+.agsec{display:flex;align-items:center;gap:10px;width:100%;min-height:36px;border:0;background:none;color:inherit;font:inherit;padding:0;cursor:pointer;text-align:left}
+.agsec b{font-family:var(--f-display);font-weight:800;font-size:18px}.agsec i{font-style:normal;color:var(--soft);font-size:20px;transition:transform .2s}.agsec[aria-expanded="true"] i{transform:rotate(90deg)}
+.crow{display:grid;grid-template-columns:52px 30px minmax(0,1fr);gap:10px;align-items:center;min-height:52px}
+.cdot{display:block;width:4px;height:26px;border-radius:2px;background:var(--soft);justify-self:center}
+.cev.late .cwhen{color:var(--bad)}
+.evtimes.two{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+.evform textarea,.evform select{width:100%;border:1px solid transparent;background:var(--card);color:var(--ink);border-radius:12px;padding:10px 11px;font:inherit;font-size:16px;min-height:44px}
+.calbar2{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:10px}.calbar2 .hint{margin:0;flex:1}.calbar2 .hint.warn{color:var(--warn)}
+.calfoot{display:flex;justify-content:center;flex-wrap:wrap;gap:16px}
+.tasklist li.evt{cursor:pointer}.tasklist .cdot{margin:0 13px}.tasklist li.past{opacity:.5}.tasklist li span{cursor:pointer}
 .cev{border-top:1px solid var(--line)}
-.cevrow,.ctask{display:grid;grid-template-columns:62px minmax(0,1fr) auto;gap:10px;align-items:center;width:100%;min-height:52px;padding:9px 0}
-.cevrow{border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
-.cevrow em{font-style:normal;color:var(--soft);font-size:20px;transition:transform .2s}.cevrow[aria-expanded="true"] em{transform:rotate(90deg)}
-.ctask{grid-template-columns:62px auto minmax(0,1fr)}
 .cwhen{font-size:13px;font-weight:700;color:var(--soft);font-variant-numeric:tabular-nums;line-height:1.35}
 .cwhat{min-width:0;text-align:left}button.cwhat{border:0;background:none;color:inherit;font:inherit;padding:6px 0;cursor:pointer;min-height:44px}
 .cwhat b{display:block;font-size:15px;font-weight:700;overflow-wrap:anywhere}
 .cwhat small{display:block;color:var(--soft);font-size:12.5px;overflow-wrap:anywhere}
-.ctask.done .cwhat b{text-decoration:line-through;color:var(--soft)}
-.ctask.done .tchk svg{opacity:1}
+.ctodo.done .cwhat b{text-decoration:line-through;color:var(--soft)}
+.ctodo.done .tchk svg{opacity:1}
 .evform{display:flex;flex-direction:column;gap:10px;padding:12px;margin-bottom:12px;border-radius:12px;background:var(--bg)}
 .evform .field input{background:var(--card);font-size:16px;padding:10px 11px;min-width:0;width:100%}
 .evform .hint{margin:0}.evform #evMsg:empty{display:none}
@@ -958,7 +977,7 @@ details.setsec[open]>summary{margin-bottom:12px}
       </div>
       <div class="banner pause" id="pauseBanner" hidden><span id="pauseTxt"></span><button type="button" class="btn sm" id="pauseEnd">Už jsem zdravý</button></div>
       <div class="banner" id="sumBanner" hidden><span>Uzavři týden a dej si cíl na další.</span><button type="button" class="btn sm" id="sumBannerBtn">Bilance týdne</button></div>
-      <div class="card" id="taskCard" hidden><p class="sec-t">Úkoly na dnes</p><ul class="tasklist" id="taskList"></ul></div>
+      <div class="card" id="taskCard" hidden><div class="notes-head"><p class="sec-t" style="margin:0">Dnes v kalendáři</p><button type="button" class="linkbtn" id="taskOpen">Otevřít</button></div><ul class="tasklist" id="taskList"></ul></div>
 
       <div class="card" id="ranoCard">
         <button type="button" class="foldrow" data-fold="rano" hidden></button>
@@ -1250,6 +1269,35 @@ details.setsec[open]>summary{margin-bottom:12px}
     </section>
 
     <section id="v-notes" class="narrow stack" hidden>
+      <div class="seg nvseg" id="nvSeg" role="group" aria-label="Kalendář nebo poznámky"><button type="button" data-m="cal" aria-pressed="true">Kalendář</button><button type="button" data-m="notes" aria-pressed="false">Poznámky</button></div>
+      <div class="stack" id="calView">
+        <div class="card tkform" id="tkForm">
+          <div class="field"><label class="sr" for="tkText">Nový úkol</label><textarea id="tkText" rows="1" placeholder="+ Nový úkol…"></textarea></div>
+          <div class="tkmore">
+            <div class="tkdays" id="tkDays" role="group" aria-label="Den"></div>
+            <input id="tkDate" type="date" aria-label="Vybrat den" hidden>
+            <div class="tkrow"><div class="field" id="tkTimeWrap"><label for="tkTime">Čas (nepovinný)</label><input id="tkTime" type="time"></div><label class="switch" id="tkGWrap"><input type="checkbox" id="tkG"><span>I do Googlu</span></label></div>
+            <label class="sr" for="tkFolder">Složka úkolu</label><select id="tkFolder" hidden></select>
+            <p class="hint" id="tkHint"></p><p class="hint warn" id="tkMsg" role="status"></p>
+            <div class="row"><button type="button" class="btn" id="tkAdd">Přidat úkol</button><button type="button" class="btn ghost" id="tkCancel">Zrušit</button></div>
+          </div>
+        </div>
+        <div class="card" id="calCard">
+          <div class="sumhead">
+            <button class="iconbtn" id="calPrev" aria-label="Předchozí týden"><svg viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg></button>
+            <p class="q caltitle" id="calTitle">Kalendář</p>
+            <button class="iconbtn" id="calNext" aria-label="Další týden"><svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></button>
+          </div>
+          <div class="calsum" id="calSum" hidden></div>
+          <div class="calgrid" id="calGrid"></div>
+          <div class="calleg" id="calLeg" aria-hidden="true"><span><i class="l1"><u></u></i>1–2 věci</span><span><i class="l2"><u></u><u></u></i>3–4 nebo 3 h+</span><span><i class="l3"><u></u><u></u><u></u></i>5+ nebo 6 h+</span></div>
+          <div class="calbar"><button type="button" class="btn ghost sm" id="calViewBtn">Celý měsíc</button><button type="button" class="btn ghost sm" id="calToday" hidden>Dnes</button><button type="button" class="btn ghost sm" id="calRefresh">Obnovit</button></div>
+          <div class="calbar2"><span class="hint" id="calInfo" role="status"></span><button type="button" class="btn ghost sm" id="calRetry" hidden>Synchronizovat kalendář</button></div>
+        </div>
+        <div class="stack agenda" id="calAgenda"></div>
+        <div class="calfoot"><button type="button" class="linkbtn" id="notifBtn" hidden>Povolit upozornění</button><button type="button" class="linkbtn" id="gcalOff" hidden>Odpojit Google Kalendář</button></div>
+      </div>
+      <div class="stack" id="notesView" hidden>
       <div class="card">
         <div class="notes-head"><p class="sec-t" style="margin:0">Poznámky</p><button type="button" class="linkbtn" id="folderEdit">Upravit složky</button></div>
         <div class="folders" id="folderBar"></div>
@@ -1257,37 +1305,15 @@ details.setsec[open]>summary{margin-bottom:12px}
           <div class="stack" id="folderRows"></div>
           <div class="frow" style="margin-top:10px"><label class="sr" for="folderNew">Nová složka</label><input id="folderNew" placeholder="Nová složka, např. Citáty" maxlength="30"><button type="button" class="btn sm" id="folderAdd">Přidat složku</button></div>
         </div>
-        <div id="noteForm">
         <div class="field" style="margin-top:14px"><label for="noteText" id="noteLabel">Nová poznámka</label><textarea id="noteText" rows="3" placeholder="Co tě napadlo…"></textarea></div>
-        <div class="field" id="remindRow" style="margin-top:10px" hidden><label for="noteRemind">Připomenout (volitelné)</label><input id="noteRemind" type="datetime-local">
-          <div class="calmode" id="calMode" role="radiogroup" aria-label="Kde připomenout"><button type="button" class="fchip" data-m="app" role="radio">Jen v appce</button><button type="button" class="fchip" data-m="both" role="radio">Appka + kalendář</button><button type="button" class="fchip" data-m="cal" role="radio">Jen kalendář</button></div>
-          <div class="hint"><span id="calHint"></span> <button type="button" class="linkbtn" id="notifBtn" hidden>Povolit upozornění</button> <button type="button" class="linkbtn" id="gcalOff" hidden>Odpojit Google Kalendář</button></div></div>
         <div class="row" style="margin-top:10px"><button type="button" class="btn" id="noteSave">Uložit</button><button type="button" class="btn ghost" id="noteCancel" hidden>Zrušit úpravu</button></div>
-        </div>
       </div>
-      <div class="card" id="calCard" hidden>
-        <div class="sumhead">
-          <button class="iconbtn" id="calPrev" aria-label="Předchozí měsíc"><svg viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg></button>
-          <p class="q caltitle" id="calTitle">Kalendář</p>
-          <button class="iconbtn" id="calNext" aria-label="Další měsíc"><svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></button>
-        </div>
-        <div class="calsum" id="calSum" hidden></div>
-        <div class="calgrid" id="calGrid"></div>
-        <div class="calleg" aria-hidden="true"><span><i class="l1"><u></u></i>1–2 věci</span><span><i class="l2"><u></u><u></u></i>3–4 nebo 3 h+</span><span><i class="l3"><u></u><u></u><u></u></i>5+ nebo 6 h+</span></div>
-        <div class="calbar"><span class="hint" id="calInfo" role="status"></span><button type="button" class="btn ghost sm" id="calToday" hidden>Dnes</button><button type="button" class="btn ghost sm" id="calRefresh">Obnovit</button></div>
-      </div>
-      <div class="card" id="calDayCard" hidden>
-        <p class="q" id="calDayT"></p>
-        <p class="caldays" id="calDayS"></p>
-        <p class="calfw" id="calFree" hidden></p>
-        <ul class="callist" id="calList"></ul>
-      </div>
-      <div class="card" id="noteListCard">
-        <div class="field" style="margin-bottom:14px"><label class="sr" for="noteSearch">Hledat</label><input id="noteSearch" type="search" placeholder="Hledat ve všech poznámkách"></div>
+      <div class="card">
+        <div class="field" style="margin-bottom:14px"><label class="sr" for="noteSearch">Hledat</label><input id="noteSearch" type="search" placeholder="Hledat v poznámkách i úkolech"></div>
         <h2 id="noteHead" style="font-size:26px;margin-bottom:6px">Myšlenky</h2>
-        <button type="button" class="btn ghost sm" id="calRetry" style="margin-bottom:8px" hidden>Synchronizovat kalendář</button>
         <p class="hint" style="margin:0 0 6px">Klepni na poznámku pro úpravu, přesun nebo smazání.</p>
         <ul class="notes" id="noteList"></ul>
+      </div>
       </div>
     </section>
 
@@ -1388,7 +1414,7 @@ details.setsec[open]>summary{margin-bottom:12px}
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-<script src="app.js?v=44"></script>
+<script src="app.js?v=45"></script>
 <script type="module" src="ai.js?v=24"></script>
 </body>
 </html>

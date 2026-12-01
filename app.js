@@ -2378,7 +2378,7 @@ Na konec přidej tabulku mých posledních 10 běhů: datum, typ, km, čas, prů
       if (navigator.clipboard) navigator.clipboard.writeText(t.value).then(ok).catch(() => { t.select(); document.execCommand("copy"); ok(); });
       else { t.select(); document.execCommand("copy"); ok(); }
     };
-    $("logoutBtn").onclick = () => store.signOut();
+    $("logoutBtn").onclick = () => { calCacheClear(); store.signOut(); };
     const names = { dark: "tmavý", light: "světlý" };
     // vzhled Graphite: výchozí tmavý, světlý na přepnutí v Nastavení
     const applyTheme = t => {
@@ -2428,8 +2428,10 @@ Na konec přidej tabulku mých posledních 10 běhů: datum, typ, km, čas, prů
   }
   function fmtNoteDate(ms) { if (!ms) return ""; const d = new Date(ms); return d.getDate() + ". " + (d.getMonth() + 1) + ". " + d.getFullYear(); }
   function renderNotes() {
-    const fs = folders(), f = curFolder(), q = notesUI.q.trim().toLowerCase();
-    $("folderBar").innerHTML = fs.map(x => `<button type="button" class="fchip${x.id === f.id && !q ? " on" : ""}" data-f="${esc(x.id)}">${esc(x.name)} <small>${notesIn(x).length}</small></button>`).join("");
+    const fs = folders(), f = curFolder(), q = notesUI.q.trim().toLowerCase(), cal = calOpen();
+    $("folderBar").innerHTML = `<button type="button" class="fchip${cal ? " on" : ""}" data-f="${CAL_FOLDER}">Kalendář</button>` + fs.map(x => `<button type="button" class="fchip${x.id === f.id && !q && !cal ? " on" : ""}" data-f="${esc(x.id)}">${esc(x.name)} <small>${notesIn(x).length}</small></button>`).join("");
+    $("calCard").hidden = $("calDayCard").hidden = !cal; $("noteForm").hidden = $("noteListCard").hidden = cal;
+    if (cal) renderCal();
     const tf = isTasks(f) || (notesUI.editId && isTasks(fs.find(x => x.id === (state.notes[notesUI.editId] || {}).folder)));
     $("remindRow").hidden = !tf;
     $("noteLabel").textContent = notesUI.editId ? "Úprava" : (tf ? "Nový úkol do: " : "Nová poznámka do: ") + f.name;
@@ -2473,7 +2475,7 @@ Na konec přidej tabulku mých posledních 10 běhů: datum, typ, km, čas, prů
     }).join("") : `<li class="empty">${q ? "Nic nenalezeno." : "Zatím prázdné. Napiš první poznámku nahoře."}</li>`;
   }
   function bindNotes() {
-    $("folderBar").addEventListener("click", e => { const b = e.target.closest("button[data-f]"); if (!b) return; notesUI.folder = b.dataset.f; notesUI.q = ""; notesUI.open = null; $("noteSearch").value = ""; try { localStorage.setItem("tvt-notefolder", b.dataset.f); } catch (err) {} renderNotes(); });
+    $("folderBar").addEventListener("click", e => { const b = e.target.closest("button[data-f]"); if (!b) return; notesUI.folder = b.dataset.f; notesUI.q = ""; notesUI.open = null; $("noteSearch").value = ""; try { localStorage.setItem("tvt-notefolder", b.dataset.f); } catch (err) {} calUI.back = false; if (b.dataset.f === CAL_FOLDER) { notesUI.editId = null; notesUI.calMode = null; $("noteText").value = ""; $("noteRemind").value = ""; calUI.edit = calUI.del = null; } renderNotes(); if (calOpen()) calAuto(); });
     $("noteSave").onclick = () => {
       const t = $("noteText").value.trim(); if (!t) { $("noteText").focus(); return; }
       const now = Date.now(), f = curFolder();
@@ -2488,12 +2490,12 @@ Na konec přidej tabulku mých posledních 10 běhů: datum, typ, km, čas, prů
       }
       state.notes[n.id] = { ...(state.notes[n.id] || {}), ...n };
       trackSave(store.saveNote(n)).then(() => showSave("Poznámka uložena ✓")).catch(e => showSave("Neuloženo: " + (e.code || e.message)));
-      notesUI.editId = null; notesUI.open = null; notesUI.calMode = null; $("noteText").value = ""; $("noteRemind").value = ""; renderNotes();
+      notesUI.editId = null; notesUI.open = null; notesUI.calMode = null; $("noteText").value = ""; $("noteRemind").value = ""; if (calUI.back && n.remindAt) { calUI.day = n.remindAt.slice(0, 10); calUI.month = calUI.day.slice(0, 7); } calReturn(); renderNotes();
       if (n.remindAt) showSave(n.calMode === "cal" ? "Ukládám do Google Kalendáře na " + fmtRemind(n.remindAt) : "Připomenu " + fmtRemind(n.remindAt) + (n.calMode === "both" ? " (appka + kalendář)" : ("Notification" in window && Notification.permission === "granted") ? "" : " (v appce)"));
       calSync(n.id);
       checkReminders();
     };
-    $("noteCancel").onclick = () => { notesUI.editId = null; notesUI.calMode = null; $("noteText").value = ""; $("noteRemind").value = ""; renderNotes(); };
+    $("noteCancel").onclick = () => { notesUI.editId = null; notesUI.calMode = null; $("noteText").value = ""; $("noteRemind").value = ""; calReturn(); renderNotes(); };
     $("calMode").addEventListener("click", e => { const b = e.target.closest("button[data-m]"); if (!b) return; notesUI.calMode = b.dataset.m; renderNotes(); });
     $("gcalOff").onclick = () => { gcalDisconnect(); showSave("Google Kalendář odpojen (události v kalendáři zůstaly)"); renderNotes(); };
     $("calRetry").onclick = () => calRetry(true);
@@ -2506,7 +2508,7 @@ Na konec přidej tabulku mých posledních 10 běhů: datum, typ, km, čas, prů
       if (b.dataset.act === "toggle") { setTaskDone(id, !n.done); return; }
       if (b.dataset.act === "ics") { downloadIcs({ id, ...n }); return; }
       if (b.dataset.act === "tocal") { const upd = { id, calMode: "both", updatedAt: Date.now() }; state.notes[id] = { ...n, ...upd }; notesUI.open = null; trackSave(store.saveNote(upd)); calSync(id); renderNotes(); return; }
-      if (b.dataset.act === "edit") { notesUI.editId = id; notesUI.calMode = n.calMode || "app"; $("noteText").value = n.text || ""; $("noteRemind").value = n.remindAt || ""; renderNotes(); $("noteText").focus(); window.scrollTo({ top: 0, behavior: "smooth" }); }
+      if (b.dataset.act === "edit") startNoteEdit(id);
       else if (b.dataset.act === "del") {
         if (notesUI.delArm === id) { notesUI.delArm = null; if (n.calEventId) calDeleteEvent(n.calEventId); delete state.notes[id]; trackSave(store.deleteNote(id)).then(() => showSave("Smazáno")); if (notesUI.editId === id) { notesUI.editId = null; notesUI.calMode = null; $("noteText").value = ""; } renderNotes(); }
         else { notesUI.delArm = id; renderNotes(); setTimeout(() => { if (notesUI.delArm === id) { notesUI.delArm = null; renderNotes(); } }, 3000); }
@@ -2595,14 +2597,17 @@ Na konec přidej tabulku mých posledních 10 běhů: datum, typ, km, čas, prů
     try { if (gcal.tok && window.google && google.accounts) google.accounts.oauth2.revoke(gcal.tok, () => {}); } catch (e) {}
     gcal.tok = null; gcal.exp = 0;
     try { sessionStorage.removeItem("tvt-gtok"); localStorage.removeItem("tvt-gcal"); } catch (e) {}
+    calCacheClear();
   }
   async function gapi(method, path, body) {
     const tok = await gcalToken(false);
     const r = await fetch(GCAL_API + path, { method, headers: body ? { Authorization: "Bearer " + tok, "Content-Type": "application/json" } : { Authorization: "Bearer " + tok }, body: body ? JSON.stringify(body) : undefined });
     if (r.status === 401) { gcal.tok = null; gcal.exp = 0; try { sessionStorage.removeItem("tvt-gtok"); } catch (e) {} }
-    if (method === "DELETE" && (r.status === 404 || r.status === 410)) return null;
+    if (method === "DELETE" && (r.ok || r.status === 404 || r.status === 410)) { calCacheDel(decodeURIComponent(path.slice(1))); return null; }
     if (!r.ok) throw Object.assign(new Error("HTTP " + r.status), { status: r.status });
-    return r.status === 204 || method === "DELETE" ? null : r.json();
+    const out = r.status === 204 ? null : await r.json();
+    if (method !== "GET") calCachePut(out);
+    return out;
   }
   function calEvent(n) {
     const st = new Date(n.remindAt), en = new Date(st.getTime() + 30 * 60000), tz = (Intl.DateTimeFormat().resolvedOptions().timeZone) || "Europe/Prague";
@@ -2706,6 +2711,242 @@ Na konec přidej tabulku mých posledních 10 běhů: datum, typ, km, čas, prů
     document.addEventListener("visibilitychange", () => { if (document.hidden) return; checkReminders(); if (Date.now() - gcal.lastAuto > 60000) { gcal.lastAuto = Date.now(); calRetry(false); } });
   }
 
+  // ---------- KALENDÁŘ v Poznámkách: měsíc z hlavního Google kalendáře + úkoly z appky ----------
+  // události jsou jen v telefonu (localStorage tvt-gcalcache), nikdy ve Firestore; uzamčené na přihlášeného uživatele appky
+  const CAL_FOLDER = "__cal", CAL_FROM = 7, CAL_TO = 22; // volno přes den se hledá mezi 7:00 a 22:00
+  const calUI = { month: null, day: null, edit: null, del: null, busy: false, msg: "", loading: {}, back: false };
+  const calData = { ev: {}, months: {}, at: 0 };
+  const MONTHS_CS = ["leden", "únor", "březen", "duben", "květen", "červen", "červenec", "srpen", "září", "říjen", "listopad", "prosinec"];
+  const calOwner = () => state.userEmail || "demo";
+  function calCacheRead() {
+    if (calData.owner === calOwner()) return;
+    calData.owner = calOwner(); calData.ev = {}; calData.months = {}; calData.at = 0;
+    try { const c = JSON.parse(localStorage.getItem("tvt-gcalcache") || "null"); if (c && c.owner === calOwner()) { calData.ev = c.ev || {}; calData.months = c.months || {}; calData.at = c.at || 0; } } catch (e) {}
+  }
+  function calCacheWrite() {
+    const lo = addDays(todayKey(), -200), hi = addDays(todayKey(), 400); // starší a hodně vzdálené nedržet
+    Object.keys(calData.months).forEach(ym => { if (ym + "-28" < lo || ym + "-01" > hi) delete calData.months[ym]; });
+    Object.keys(calData.ev).forEach(id => { const e = calData.ev[id]; if (evLast(e) < lo || evFirst(e) > hi) delete calData.ev[id]; });
+    try { localStorage.setItem("tvt-gcalcache", JSON.stringify({ owner: calData.owner, ev: calData.ev, months: calData.months, at: calData.at })); } catch (e) {}
+  }
+  function calCacheClear() { calData.ev = {}; calData.months = {}; calData.at = 0; try { localStorage.removeItem("tvt-gcalcache"); } catch (e) {} }
+  // z odpovědi Googlu jen to, co kalendář potřebuje
+  function evSlim(e) {
+    const p = (e.extendedProperties || {}).private || {}, me = (e.attendees || []).find(a => a.self);
+    return { id: e.id, t: e.summary || "(bez názvu)", l: e.location || "", s: e.start.date || e.start.dateTime, e: (e.end && (e.end.date || e.end.dateTime)) || e.start.date || e.start.dateTime, all: !!e.start.date,
+      rec: !!e.recurringEventId, link: /^https:\/\/(www|calendar)\.google\.com\//.test(e.htmlLink || "") ? e.htmlLink : "", tvt: p.tvt || null,
+      type: e.eventType || "default", guests: (e.attendees || []).some(a => !a.self), mine: !e.organizer || e.organizer.self !== false, no: !!me && me.responseStatus === "declined" };
+  }
+  const evFirst = e => e.all ? e.s : toKey(new Date(e.s));
+  // poslední den události; konec celodenní je u Googlu „den po“, konec přesně o půlnoci ještě nepatří do dalšího dne
+  const evLast = e => { if (e.all) { const x = addDays(e.e, -1); return x < e.s ? e.s : x; } const a = new Date(e.s), b = new Date(e.e); return toKey(b > a ? new Date(b.getTime() - 1) : a); };
+  const evOnDay = (e, k) => evFirst(e) <= k && k <= evLast(e);
+  const evEditable = e => e.mine && !e.guests && e.type === "default";
+  function calCachePut(res) { if (!res || !res.id || !res.start) return; calCacheRead(); if (res.status === "cancelled") delete calData.ev[res.id]; else calData.ev[res.id] = evSlim(res); calCacheWrite(); }
+  function calCacheDel(id) { calCacheRead(); if (calData.ev[id]) { delete calData.ev[id]; calCacheWrite(); } }
+  const hm = d => d.getHours() + ":" + pad2(d.getMinutes());
+  const localDT = d => toKey(d) + "T" + pad2(d.getHours()) + ":" + pad2(d.getMinutes());
+  const shiftMonth = (ym, n) => { const [y, m] = ym.split("-").map(Number), d = new Date(y, m - 1 + n, 1); return d.getFullYear() + "-" + pad2(d.getMonth() + 1); };
+  function monthGrid(ym) {
+    const [y, m] = ym.split("-").map(Number), first = ym + "-01", last = toKey(new Date(y, m, 0)), out = [];
+    for (let k = mondayOf(first), end = addDays(mondayOf(last), 6); k <= end; k = addDays(k, 1)) out.push(k);
+    return out;
+  }
+  // den je „načtený“, když leží v mřížce měsíce, který už z Googlu přišel – jinak se o volnu nic netvrdí
+  function calLoadedDay(k) { const ym = k.slice(0, 7); return !!(calData.months[ym] || calData.months[calUI.month] && monthGrid(calUI.month).includes(k)); }
+  const calTasks = k => { const ids = taskFolderIds(); return Object.entries(state.notes || {}).map(([id, n]) => ({ id, ...n })).filter(n => ids.includes(n.folder) && n.remindAt && n.remindAt.slice(0, 10) === k).sort((a, b) => a.remindAt.localeCompare(b.remindAt)); };
+  // úkol poslaný do Googlu se ukáže jednou (jako úkol); když ho v Googlu někdo posunul, ukáže se i událost
+  function linkedTask(e) { if (!e.tvt || !state.notes[e.tvt] || !taskFolderIds().includes(state.notes[e.tvt].folder)) return null; return { id: e.tvt, ...state.notes[e.tvt] }; }
+  const sameAsTask = e => { const n = linkedTask(e); return !!n && !!n.remindAt && !e.all && localDT(new Date(e.s)) === n.remindAt.slice(0, 16); };
+  const calEvents = k => Object.values(calData.ev).filter(e => !e.no && evOnDay(e, k) && !sameAsTask(e)).sort((a, b) => (b.all - a.all) || a.s.localeCompare(b.s) || a.t.localeCompare(b.t, "cs"));
+  const evBlocks = e => e.type !== "birthday" && e.type !== "workingLocation"; // narozeniny a místo práce den nezabírají
+  // zabrané úseky dne v minutách, sloučené (překryvy se nepočítají dvakrát)
+  function busySpans(k) {
+    const t0 = parseKey(k).getTime(), t1 = parseKey(addDays(k, 1)).getTime(), out = [];
+    calEvents(k).filter(e => !e.all && evBlocks(e)).map(e => [Math.max(t0, +new Date(e.s)), Math.min(t1, +new Date(e.e))]).filter(x => x[1] > x[0]).sort((a, b) => a[0] - b[0])
+      .forEach(x => { const l = out[out.length - 1]; if (l && x[0] <= l[1]) l[1] = Math.max(l[1], x[1]); else out.push(x); });
+    return out;
+  }
+  function dayInfo(k) {
+    const evs = calEvents(k).filter(evBlocks), tasks = calTasks(k).filter(n => !n.done), min = Math.round(busySpans(k).reduce((a, x) => a + x[1] - x[0], 0) / 60000);
+    const n = evs.length + tasks.length, lvl = !n ? 0 : n >= 5 || min >= 360 ? 3 : n >= 3 || min >= 180 ? 2 : 1;
+    return { n, evs: evs.length, tasks: tasks.length, min, lvl, known: calLoadedDay(k) };
+  }
+  // volná okna (≥ 30 min) mezi 7:00 a 22:00; u dneška od teď
+  function freeSpans(k) {
+    const d = parseKey(k), a = new Date(d), b = new Date(d); a.setHours(CAL_FROM, 0, 0, 0); b.setHours(CAL_TO, 0, 0, 0);
+    let t = +a; if (k === todayKey()) t = Math.max(t, Math.ceil(Date.now() / 300000) * 300000);
+    const out = [], add = (x, y) => { if (y - x >= 30 * 60000) out.push([x, y]); };
+    busySpans(k).forEach(x => { add(t, Math.min(x[0], +b)); t = Math.max(t, x[1]); }); add(t, +b);
+    return out;
+  }
+  const calMin = m => m >= 60 ? Math.floor(m / 60) + " h" + (m % 60 ? " " + m % 60 + " min" : "") : m + " min";
+  const veci = n => n + (n === 1 ? " věc" : n >= 2 && n <= 4 ? " věci" : " věcí");
+  function calErr(e) {
+    const m = String((e && e.message) || "");
+    if (!navigator.onLine || /Failed to fetch|NetworkError|gis/i.test(m)) return "Chybí internet. Vidíš naposledy načtené události.";
+    if (/popup|access_denied|closed/.test(m)) return "Přihlášení ke Googlu se nedokončilo.";
+    if (/scope/.test(m)) return "Google nepovolil přístup ke kalendáři. Při přihlášení nech zaškrtnuté povolení kalendáře.";
+    if (e && e.status === 401 || /notoken/.test(m)) return "Přihlášení ke Googlu vypršelo. Klepni na Obnovit.";
+    if (e && e.status === 403) return "Tohle Google nepovolil.";
+    if (e && (e.status === 404 || e.status === 410)) return "Událost už v Googlu není. Klepni na Obnovit.";
+    return "Nepovedlo se: " + m;
+  }
+  // načte mřížku měsíce; interactive = po klepnutí smí Google otevřít okno
+  function calLoad(ym, interactive) {
+    if (!GCAL_ID || calUI.loading[ym]) return Promise.resolve();
+    const tp = gcalToken(interactive); tp.catch(() => {});
+    calUI.loading[ym] = true; if (interactive) calUI.msg = "";
+    const grid = monthGrid(ym), from = grid[0], to = addDays(grid[grid.length - 1], 1), got = {}, owner = calOwner();
+    return tp.then(async () => {
+      let page = "";
+      do {
+        const q = "?singleEvents=true&orderBy=startTime&maxResults=2500&timeMin=" + encodeURIComponent(parseKey(from).toISOString()) + "&timeMax=" + encodeURIComponent(parseKey(to).toISOString()) + (page ? "&pageToken=" + encodeURIComponent(page) : "");
+        const r = await gapi("GET", q);
+        (r.items || []).forEach(e => { if (e.status !== "cancelled" && e.start && (e.start.date || e.start.dateTime)) got[e.id] = evSlim(e); });
+        page = r.nextPageToken || "";
+      } while (page);
+      if (owner !== calOwner()) return;
+      calCacheRead();
+      Object.keys(calData.ev).forEach(id => { const e = calData.ev[id]; if (evFirst(e) < to && evLast(e) >= from) delete calData.ev[id]; });
+      Object.assign(calData.ev, got); calData.months[ym] = calData.at = Date.now(); calUI.msg = ""; calCacheWrite();
+    }).catch(e => { if (interactive || !/notoken/.test(String(e && e.message))) calUI.msg = calErr(e); })
+      .then(() => { delete calUI.loading[ym]; if (state.view === "notes" && calOpen()) renderCal(); });
+  }
+  const calOpen = () => notesUI.folder === CAL_FOLDER && !notesUI.q.trim();
+  const calTokOk = () => !!gcal.tok && gcal.exp > Date.now() + 60000;
+  function calAuto() { const ym = calUI.month; if (calTokOk() && Date.now() - (calData.months[ym] || 0) > 120000) calLoad(ym, false); }
+  function renderCal(force) {
+    calCacheRead();
+    const tk = todayKey();
+    if (!calUI.month) { calUI.month = tk.slice(0, 7); calUI.day = tk; }
+    const ym = calUI.month, [y, m] = ym.split("-").map(Number), grid = monthGrid(ym), at = calData.months[ym], ld = calUI.loading[ym];
+    $("calTitle").textContent = MONTHS_CS[m - 1] + " " + y;
+    $("calToday").hidden = ym === tk.slice(0, 7) && calUI.day === tk;
+    $("calRefresh").textContent = ld ? "Načítám…" : gcalConnected() || calData.at ? "Obnovit" : "Připojit Google Kalendář";
+    $("calRefresh").disabled = !!ld; $("calRefresh").hidden = !GCAL_ID;
+    $("calInfo").textContent = calUI.msg || (!GCAL_ID ? "Google Kalendář tady není nastavený, vidíš jen úkoly z appky." : at ? "Načteno " + fmtShort(toKey(new Date(at))) + " v " + hm(new Date(at)) : ld ? "" : "Tenhle měsíc ještě není z Googlu načtený, vidíš jen úkoly z appky.");
+    $("calInfo").classList.toggle("warn", !!calUI.msg);
+    // volné dny: jen dnešek a dál, jen načtené dny
+    const ahead = grid.filter(k => k.slice(0, 7) === ym && k >= tk), inf = {}; grid.forEach(k => { inf[k] = dayInfo(k); });
+    const free = ahead.filter(k => inf[k].known && !inf[k].n), full = ahead.filter(k => inf[k].lvl === 3);
+    $("calSum").hidden = !ahead.length || !at;
+    $("calSum").innerHTML = `<div class="calsum-h"><b>${free.length ? "Volno máš " + free.length + " " + dni(free.length) : "Žádný úplně volný den"}</b><small>${ym === tk.slice(0, 7) ? "do konce měsíce" : "v měsíci"}${full.length ? " · nabité " + full.length + " " + dni(full.length) : ""}</small></div>`
+      + (free.length ? `<div class="calfree">${free.slice(0, 8).map(k => `<button type="button" data-cd="${k}">${DAYS_SHORT[parseKey(k).getDay()]} ${parseKey(k).getDate()}.</button>`).join("")}${free.length > 8 ? `<span>+ ${free.length - 8}</span>` : ""}</div>` : "");
+    $("calGrid").innerHTML = ["Po", "Út", "St", "Čt", "Pá", "So", "Ne"].map(d => `<span class="cdow">${d}</span>`).join("") + grid.map(k => {
+      const i = inf[k], past = k < tk, txt = i.n ? i.n + "×" + (i.min >= 30 ? " " + Math.max(1, Math.round(i.min / 60)) + "h" : "") : i.known && !past ? "volno" : "";
+      const lbl = fmtDate(k) + ": " + (i.n ? veci(i.n) + (i.min ? ", zabráno " + calMin(i.min) : "") : i.known ? "volno" : "nenačteno");
+      return `<button type="button" class="cday l${i.lvl}${k.slice(0, 7) !== ym ? " out" : ""}${past ? " past" : ""}${k === tk ? " now" : ""}${k === calUI.day ? " on" : ""}${!i.n && i.known && !past ? " free" : ""}" data-cd="${k}" aria-label="${esc(lbl)}" aria-pressed="${k === calUI.day}"><b>${parseKey(k).getDate()}</b><small>${txt}</small><i aria-hidden="true">${"<u></u>".repeat(i.lvl)}</i></button>`;
+    }).join("");
+    if (!force && calUI.edit && $("evForm")) return; // rozepsanou opravu nepřekreslovat
+    renderCalDay();
+  }
+  function evForm(e) {
+    const v = e.all ? [e.s, evLast(e)] : [localDT(new Date(e.s)), localDT(new Date(e.e))];
+    return `<div class="evform" id="evForm"><div class="field"><label for="evT">Název</label><input id="evT" type="text" maxlength="200" value="${esc(e.t)}"></div>
+      <label class="switch"><input type="checkbox" id="evAll"${e.all ? " checked" : ""}><span>Celý den</span></label>
+      <div class="evtimes"><div class="field"><label for="evS">Od</label><input id="evS" type="${e.all ? "date" : "datetime-local"}" value="${v[0]}"></div><div class="field"><label for="evE">Do</label><input id="evE" type="${e.all ? "date" : "datetime-local"}" value="${v[1]}"></div></div>
+      <div class="field"><label for="evL">Místo</label><input id="evL" type="text" maxlength="200" value="${esc(e.l)}"></div>
+      ${e.rec ? `<p class="hint">Opakovaná událost: změna i smazání platí jen pro tenhle den.</p>` : ""}
+      <div class="exbtns"><button type="button" class="btn sm" data-ce="save">Uložit do Googlu</button><button type="button" class="btn ghost sm" data-ce="close">Zavřít</button><button type="button" class="btn ghost sm${calUI.del === e.id ? " armed" : ""}" data-ce="del">${calUI.del === e.id ? "Opravdu smazat z Googlu?" : "Smazat"}</button>${e.link ? `<a class="linkbtn" href="${esc(e.link)}" target="_blank" rel="noopener">Otevřít v Googlu</a>` : ""}</div>
+      <p class="hint" id="evMsg" role="status"></p></div>`;
+  }
+  function renderCalDay() {
+    const k = calUI.day, i = dayInfo(k), tk = todayKey(), evs = calEvents(k), tasks = calTasks(k), d = parseKey(k);
+    const head = (k === tk ? "Dnes · " : k === addDays(tk, 1) ? "Zítra · " : "") + DAYS_CS[d.getDay()] + " " + fmtShort(k);
+    $("calDayT").textContent = head[0].toUpperCase() + head.slice(1);
+    $("calDayS").innerHTML = i.n ? `<span class="status ${["none", "none", "warn", "bad"][i.lvl]}">${["", "V pohodě", "Plnější den", "Nabitý den"][i.lvl]}</span> ${veci(i.n)}${i.min ? " · zabráno " + calMin(i.min) : ""}` : i.known ? (k < tk ? "Nic v kalendáři" : `<span class="status good">Volno</span> nic v kalendáři ani v úkolech`) : "Den není z Googlu načtený";
+    const fs = k >= tk && i.known && i.min ? freeSpans(k) : [];
+    $("calFree").hidden = !(k >= tk && i.known && i.min);
+    $("calFree").innerHTML = fs.length ? "<b>Volná okna</b> " + fs.map(x => hm(new Date(x[0])) + "–" + hm(new Date(x[1]))).join(", ") : "<b>Volná okna</b> mezi " + CAL_FROM + ":00 a " + CAL_TO + ":00 už žádné";
+    const rows = evs.map(e => {
+      const first = evFirst(e), last = evLast(e), multi = first !== last;
+      const when = e.all ? "celý den" : multi ? (k === first ? "od " + hm(new Date(e.s)) : k === last ? "do " + hm(new Date(e.e)) : "celý den") : hm(new Date(e.s)) + "<br>" + hm(new Date(e.e));
+      const lt = linkedTask(e), open = calUI.edit === e.id;
+      const sub = [e.l, multi && fmtShort(first) + " – " + fmtShort(last), e.rec && "opakuje se", lt && "úkol z appky, v Googlu má jiný čas"].filter(Boolean).join(" · ");
+      const body = !open ? "" : lt ? `<div class="evform"><p class="hint">V appce je ${lt.remindAt ? fmtRemind(lt.remindAt) : "bez času"}, v Googlu ${fmtRemind(e.s)}.</p><div class="exbtns">${e.all ? "" : `<button type="button" class="btn sm" data-ce="take">Převzít čas z Googlu</button>`}<button type="button" class="btn ghost sm" data-ct="${esc(lt.id)}">Upravit úkol</button></div></div>`
+        : evEditable(e) ? evForm(e) : `<div class="evform"><p class="hint">${e.guests ? "Událost s hosty" : !e.mine ? "Událost od někoho jiného" : "Zvláštní událost Googlu"}: uprav ji přímo v Googlu.</p><div class="exbtns">${e.link ? `<a class="btn ghost sm" href="${esc(e.link)}" target="_blank" rel="noopener">Otevřít v Googlu</a>` : ""}<button type="button" class="btn ghost sm" data-ce="close">Zavřít</button></div></div>`;
+      return { s: e.all || first < k ? "" : localDT(new Date(e.s)), h: `<li class="cev" data-ev="${esc(e.id)}"><button type="button" class="cevrow" data-ce="open" aria-expanded="${open}"><span class="cwhen">${when}</span><span class="cwhat"><b>${esc(e.t)}</b>${sub ? `<small>${esc(sub)}</small>` : ""}</span><em aria-hidden="true">›</em></button>${body}</li>` };
+    }).concat(tasks.map(n => ({ s: n.remindAt, h: `<li class="cev ctask${n.done ? " done" : ""}" data-task="${esc(n.id)}"><span class="cwhen">${hm(new Date(n.remindAt))}</span><button type="button" class="tchk" data-cdone="${esc(n.id)}" aria-label="${n.done ? "Označit jako nesplněné" : "Označit jako splněné"}" aria-pressed="${!!n.done}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg></button><button type="button" class="cwhat" data-ct="${esc(n.id)}"><b>${esc(n.text.split("\n")[0])}</b><small>úkol${n.done ? " · splněno" : ""}</small></button></li>` }))).sort((a, b) => a.s.localeCompare(b.s));
+    $("calList").innerHTML = rows.map(r => r.h).join("");
+  }
+  function startNoteEdit(id) {
+    const n = state.notes[id]; if (!n) return;
+    notesUI.editId = id; notesUI.calMode = n.calMode || "app"; $("noteText").value = n.text || ""; $("noteRemind").value = n.remindAt || "";
+    renderNotes(); $("noteText").focus(); window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+  // po uložení / zrušení úpravy úkolu otevřené z kalendáře zpátky do kalendáře
+  function calReturn() { if (!calUI.back) return; calUI.back = false; notesUI.folder = CAL_FOLDER; }
+  function calSave(e) {
+    const t = $("evT").value.trim(), all = $("evAll").checked, s = $("evS").value, en = $("evE").value, l = $("evL").value.trim(), msg = x => { $("evMsg").textContent = x; };
+    if (!t) { $("evT").focus(); return; }
+    if (!s || !en) { msg("Vyplň od kdy do kdy."); return; }
+    if (all ? en < s : en <= s) { msg("Konec musí být po začátku."); return; }
+    // jen to, co se změnilo – zbytek události v Googlu zůstane netknutý
+    const body = {}, tz = Intl.DateTimeFormat().resolvedOptions().timeZone || "Europe/Prague";
+    if (t !== e.t) body.summary = t;
+    if (l !== e.l) body.location = l;
+    const was = e.all ? [e.s, evLast(e)] : [localDT(new Date(e.s)), localDT(new Date(e.e))];
+    if (all !== e.all || s !== was[0] || en !== was[1]) {
+      body.start = all ? { date: s, dateTime: null, timeZone: null } : { dateTime: s + ":00", timeZone: tz, date: null };
+      body.end = all ? { date: addDays(en, 1), dateTime: null, timeZone: null } : { dateTime: en + ":00", timeZone: tz, date: null };
+    }
+    if (!Object.keys(body).length) { calUI.edit = null; renderCal(true); return; }
+    const tp = gcalToken(true); tp.catch(() => {}); msg("Ukládám…"); calUI.busy = true;
+    tp.then(() => gapi("PATCH", "/" + encodeURIComponent(e.id), body)).then(() => {
+      calUI.busy = false; calUI.edit = null; showSave("Změněno v Google Kalendáři ✓");
+      const k = s.slice(0, 10); if (body.start) { calUI.day = k; calUI.month = k.slice(0, 7); }
+      renderCal(true); calAuto();
+    }, er => { calUI.busy = false; if ($("evMsg")) msg(calErr(er)); });
+  }
+  function calDelete(e) {
+    const tp = gcalToken(true); tp.catch(() => {}); $("evMsg").textContent = "Mažu…"; calUI.busy = true;
+    tp.then(() => gapi("DELETE", "/" + encodeURIComponent(e.id))).then(() => { calUI.busy = false; calUI.edit = calUI.del = null; showSave("Smazáno z Google Kalendáře"); renderCal(true); }, er => { calUI.busy = false; calUI.del = null; if ($("evMsg")) $("evMsg").textContent = calErr(er); });
+  }
+  function bindCal() {
+    const go = n => { calUI.month = shiftMonth(calUI.month, n); const tk = todayKey(); calUI.day = calUI.month === tk.slice(0, 7) ? tk : calUI.month + "-01"; calUI.edit = calUI.del = null; calUI.msg = ""; renderCal(true); calAuto(); };
+    $("calPrev").onclick = () => go(-1); $("calNext").onclick = () => go(1);
+    $("calToday").onclick = () => { calUI.day = todayKey(); calUI.month = calUI.day.slice(0, 7); calUI.edit = calUI.del = null; renderCal(true); calAuto(); };
+    $("calRefresh").onclick = () => { calLoad(calUI.month, true); renderCal(); };
+    $("calCard").addEventListener("click", ev => {
+      const c = ev.target.closest("[data-cd]"); if (!c) return;
+      calUI.day = c.dataset.cd; if (calUI.day.slice(0, 7) !== calUI.month) { calUI.month = calUI.day.slice(0, 7); calUI.msg = ""; calAuto(); }
+      calUI.edit = calUI.del = null; renderCal(true);
+      const top = $("calDayCard").getBoundingClientRect().top, want = window.innerHeight * 0.5; // detail dne nesmí zůstat schovaný pod měsícem
+      if (top > want) window.scrollBy({ top: top - want, behavior: "smooth" });
+    });
+    $("calList").addEventListener("click", ev => {
+      const dn = ev.target.closest("[data-cdone]"); if (dn) { const n = state.notes[dn.dataset.cdone]; if (n) setTaskDone(dn.dataset.cdone, !n.done); return; }
+      const tb = ev.target.closest("[data-ct]");
+      if (tb) { const n = state.notes[tb.dataset.ct]; if (!n) return; calUI.back = true; calUI.edit = null; notesUI.folder = n.folder; startNoteEdit(tb.dataset.ct); return; }
+      const b = ev.target.closest("[data-ce]"); if (!b || calUI.busy) return;
+      const e = calData.ev[b.closest("[data-ev]").dataset.ev]; if (!e) return renderCal(true);
+      const a = b.dataset.ce;
+      if (a === "open") { calUI.edit = calUI.edit === e.id ? null : e.id; calUI.del = null; renderCal(true); if (calUI.edit && GCAL_ID) gisLoad().catch(() => {}); }
+      else if (a === "close") { calUI.edit = calUI.del = null; renderCal(true); }
+      else if (a === "save") calSave(e);
+      else if (a === "del") { if (calUI.del !== e.id) { calUI.del = e.id; b.textContent = "Opravdu smazat z Googlu?"; b.classList.add("armed"); } else calDelete(e); }
+      else if (a === "take") { const lt = linkedTask(e); if (!lt) return; const upd = { id: lt.id, remindAt: localDT(new Date(e.s)), reminded: false, updatedAt: Date.now() }; state.notes[lt.id] = { ...state.notes[lt.id], ...upd }; calUI.edit = null; trackSave(store.saveNote(upd)).then(() => showSave("Čas úkolu převzatý z Googlu ✓")); renderCal(true); }
+    });
+    $("calList").addEventListener("change", ev => {
+      const id = ev.target.id, e = calData.ev[calUI.edit]; if (!e) return;
+      if (id === "evAll") {
+        const on = ev.target.checked, s = $("evS").value, en = $("evE").value, sd = s.slice(0, 10), ed = en.slice(0, 10);
+        $("evS").type = $("evE").type = on ? "date" : "datetime-local";
+        $("evS").value = on ? sd : sd + "T09:00"; $("evE").value = on ? (ed < sd ? sd : ed) : (ed || sd) + "T10:00"; $("evS").dataset.was = $("evS").value;
+      }
+      // posun začátku posune i konec, ať délka zůstane
+      if (id === "evS") {
+        const was = ev.target.dataset.was || ev.target.defaultValue, now = ev.target.value, en = $("evE").value;
+        if (was && now && en && was.length === now.length && en.length === now.length) {
+          if ($("evAll").checked) $("evE").value = addDays(now, Math.max(0, daysBetween(was, en)));
+          else { const len = new Date(en) - new Date(was); if (len > 0) $("evE").value = localDT(new Date(+new Date(now) + len)); }
+        }
+        ev.target.dataset.was = now;
+      }
+    });
+  }
+
   // ---------- PDF report ----------
   let lastPdf = null;
   function loadScript(src) {
@@ -2780,6 +3021,7 @@ Na konec přidej tabulku mých posledních 10 běhů: datum, typ, km, čas, prů
     ["today", "overview", "notes", "settings", "review", "plan"].forEach(v => { $("v-" + v).hidden = v !== view; });
     document.querySelectorAll("#tabs button").forEach(b => b.setAttribute("aria-current", b.dataset.view === view ? "true" : "false"));
     renderCurrent();
+    if (view === "notes" && calOpen()) calAuto();
     window.scrollTo(0, 0);
   }
   function renderCurrent() {
@@ -2854,7 +3096,7 @@ Na konec přidej tabulku mých posledních 10 běhů: datum, typ, km, čas, prů
       if (e.target.closest("#rvSave")) { const t = $("rvText").value.trim(); if (!t) { $("rvText").focus(); return; } saveWeekGoal({ type: "text", t: t.slice(0, 80) }); }
     });
     bindToday(); bindLifts(); bindWeekBox(); bindFood(); bindSettings(); bindRunProfile(); bindRunCoach(); bindMorningRun(); bindPlan(); bindPause(); bindFolds(); bindBackup(); bindRpe();
-    $("openPlan").onclick = () => openPlan("today"); $("openPlan2").onclick = () => openPlan("settings"); bindAuth(); bindNotes(); bindTasks();
+    $("openPlan").onclick = () => openPlan("today"); $("openPlan2").onclick = () => openPlan("settings"); bindAuth(); bindNotes(); bindTasks(); bindCal();
     $("mapPrev").onclick = () => { state.mapYear = (state.mapYear || Number(todayKey().slice(0, 4))) - 1; renderYearMap(); };
     $("mapNext").onclick = () => { state.mapYear = (state.mapYear || Number(todayKey().slice(0, 4))) + 1; renderYearMap(); };
     $("tabs").addEventListener("click", e => { const b = e.target.closest("button[data-view]"); if (b) show(b.dataset.view); });

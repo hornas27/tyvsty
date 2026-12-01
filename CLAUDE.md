@@ -48,13 +48,14 @@ Osobní PWA tracker Marka (váha, kcal, bílkoviny, spánek, energie, trénink a
 - Váha na Přehledu: `renderWeightCard` (graf `weightChart` s rozsahem 4 týdny/3 měsíce/vše v `localStorage["tvt-wrange"]`, týden po týdnu `weekWeight` + `weekChange` = Ø týdne proti Ø minulého), na Dnes řádek `#weightWeek`.
 - Poznámky/úkoly: `folders()`, `isTasks()`, `renderNotes`, `bindNotes`, `checkReminders` (in-app připomínky, každých 20 s), `renderTaskBanner`.
 - **Google Kalendář** (sekce „Google Kalendář“): GIS token client (`accounts.google.com/gsi/client`), scope `calendar.events`, token jen na klepnutí uživatele (popup), v sessionStorage `tvt-gtok`. `calSync(id)` dorovná událost podle úkolu (vytvořit / PATCH / DELETE při hotovo nebo smazání), chyby → `calPending` + tlačítko „Synchronizovat kalendář“. Režim „cal“ potlačí in-app připomínku.
+  - **Kalendář v Poznámkách** (chip „Kalendář“, `CAL_FOLDER = "__cal"` v `notesUI.folder`, `#calCard` + `#calDayCard`): měsíc z **hlavního** kalendáře (`calLoad(ym)` = celá mřížka, `singleEvents`, stránkování) + úkoly s časem. Události jen v telefonu (`localStorage["tvt-gcalcache"]`, vázané na přihlášený účet, maže se odpojením i odhlášením), **nikdy ve Firestore ani v záloze**. Okno Googlu jen po klepnutí (Obnovit, uložit, smazat); s platným tokenem se měsíc načte sám (`calAuto`). Nenačtený den se nikdy neoznačí jako volný (`calLoadedDay`). `dayInfo` = počet věcí + zabraný čas bez překryvů → 0 volno / 1 / 2 (3+ nebo 3 h) / 3 (5+ nebo 6 h); narozeniny, místo práce, odmítnuté a splněné úkoly se nepočítají. `freeSpans` = volná okna 7–22 h. Úkol poslaný do Googlu se ukáže jednou (`sameAsTask` přes `extendedProperties.private.tvt`); když má v Googlu jiný čas, ukáže se i událost s „Převzít čas z Googlu“. Oprava (`calSave`) posílá PATCH jen se změněnými poli, u opakovaných jen ten výskyt; události s hosty, cizí a zvláštní jsou jen ke čtení. Nové události se tu nepřidávají (zadává se přes úkoly). `gapi` po každé změně upraví i uložené události.
   - Google Cloud projekt `tyvsty-aa163`: OAuth klient „Ty vs. Ty web“ (origin jen `https://hornas27.github.io`), consent screen v režimu **Testing** s jediným test userem (Markův účet). Calendar API zapnuté. Neověřená appka → Google ukáže varování, Marek klikne Pokračovat. Token v Testing režimu platí ~1 h, refresh na klepnutí.
 
 ## Cache a verze – NUTNÉ při každém nasazení
 - `index.html` načítá `config.js?v=N`, `app.js?v=N`, `ai.js?v=N`, ikony `?v=N`. Při změně souboru **zvyš jeho `?v=`** (jinak telefon drží starý JS s novým HTML).
 - `sw.js`: `CACHE = "tvt-vN"` – **zvyš při každém nasazení**. Same-origin network-first, `ignoreSearch` fallback; `LIBS` (`tvt-libs-1`, gstatic firebase) cache-first a zůstává napříč verzemi.
 - `manifest.json` se v `index.html` odkazuje **bez** `?v=` (jinak se rozbije aktualizace WebAPK ikony).
-- Aktuálně: app.js v43, config v20, ai v24, `CACHE = "tvt-v45"`.
+- Aktuálně: app.js v44, config v20, ai v24, `CACHE = "tvt-v46"`.
 
 ## Nasazení
 1. Změny + testy (níže) + lint.
@@ -72,13 +73,13 @@ node run.js poznamky     # jen vybrané
 VERBOSE=1 node run.js    # vypíše i JSON výstupy
 npm run lint             # eslint 8 (0 chyb; 2 staré warningy jsou ok)
 ```
-Scénáře: core, navyky-export, ukladani-flush, pretizeni-mapa-rekordy, fatal-vs-demo, poznamky, ukoly-pripominky, google-kalendar, prohozeni-treninku, vaha-cviky, cviky-presun, kouc, bilance, cviky-upravy, bezecky-trener, beh-hlidac, ranni-beh, pauza, zjednoduseni, zatez, disciplina, jidlo-ai, vzhled. Jsou to smoke testy (JSON výstup + kontrola chyb stránky), ne přesné asserty – po změně se podívej i na výstup a screenshoty v `tests/out/`.
+Scénáře: core, navyky-export, ukladani-flush, pretizeni-mapa-rekordy, fatal-vs-demo, poznamky, ukoly-pripominky, google-kalendar, prohozeni-treninku, vaha-cviky, cviky-presun, kouc, bilance, cviky-upravy, bezecky-trener, beh-hlidac, ranni-beh, pauza, zjednoduseni, zatez, disciplina, jidlo-ai, vzhled, kalendar. Jsou to smoke testy (JSON výstup + kontrola chyb stránky), ne přesné asserty – po změně se podívej i na výstup a screenshoty v `tests/out/`.
 Nejdřív vytvoř `.gitignore` s `tests/node_modules/` a `tests/out/`, ať se to necommitne.
 
 ## Design (Graphite, výchozí tmavý)
 - Paleta **Graphite** (černá, grafit, ocel, křída; barva jen pro stav good/warn/bad). Tokeny v `:root` (světlý) a `html[data-theme="dark"]` (výchozí); jména tokenů (`--cobalt`, `--sage`, `--coral`…) zůstala historická, ale mají šedé/bílé hodnoty. `--hero`, `--train` = hlavička a blok tréninku. Přepínač ukládá `localStorage["tvt-theme2"]`. Náčrt vzhledu v `design/` (necommitovat).
 - Plovoucí pilulková navigace se 4 záložkami (Dnes, Přehled, Poznámky, Nastavení). Testy hledají záložky přes `data-view`.
-- Logo „T / T“ (bílé T = ty dnes, šedé T = ty včera, lomítko); zdroj `icons/logo.svg`, PNG se renderují z něj (Playwright screenshot, maskable se zmenšením .78), v hlavičce inline `.brand .mark`.
+- Logo „T / T“ (bílé T = ty dnes, šedé T = ty včera, lomítko); zdroj `icons/logo.svg`, PNG se renderují z něj (Playwright screenshot, maskable se zmenšením .78). Znak je jen ikona appky, v hlavičce je pouze nápis TY VS. TY.
 
 ## Nápady / backlog (nic z toho neschváleno, napřed se zeptej)
 - Normální osobní kalendář přímo v appce (Marek chce „později“).

@@ -853,6 +853,52 @@ details.setsec[open]>summary{margin-bottom:12px}
 .wbars .past{opacity:.5}
 .ov .card .q{margin-bottom:2px}
 .ov .wsub{margin-top:16px}
+/* kalendář v Poznámkách */
+.caltitle{margin:0;text-transform:capitalize}
+.calsum{margin-bottom:14px;padding:12px;border-radius:12px;background:var(--bg)}
+.calsum-h b{font-size:15px}.calsum-h small{color:var(--soft);font-size:12.5px;margin-left:8px}
+.calfree{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;align-items:center}
+.calfree button{border:1px solid var(--good);background:none;color:var(--good);border-radius:999px;min-height:36px;padding:0 12px;font:inherit;font-size:13px;font-weight:700;cursor:pointer}
+.calfree span{color:var(--soft);font-size:13px}
+.calgrid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+.cdow{text-align:center;font-size:11px;font-weight:700;color:var(--soft);padding-bottom:2px}
+.cday{display:flex;flex-direction:column;align-items:center;gap:1px;min-height:58px;padding:6px 0 5px;border:1px solid transparent;border-radius:10px;background:var(--bg);color:var(--ink);font:inherit;cursor:pointer;min-width:0}
+.cday b{font-family:var(--f-display);font-weight:900;font-size:19px;line-height:1}
+.cday small{font-size:10.5px;line-height:1.3;min-height:14px;color:var(--soft);white-space:nowrap}
+.cday.free small{color:var(--good);font-weight:700}
+.cday i,.calleg i{display:flex;gap:2px;height:4px;margin-top:auto}
+.cday u,.calleg u{display:block;width:7px;height:4px;border-radius:2px;background:var(--soft);text-decoration:none}
+.l2>i u,i.l2 u{background:var(--warn)}.l3>i u,i.l3 u{background:var(--bad)}
+.cday.l2,.cday.l3,.cday.l1,.cday.l0{background:var(--bg)}
+.cday.out{opacity:.35}.cday.past{opacity:.5}.cday.out.past{opacity:.25}
+.cday.now b{background:var(--ink);color:var(--bg);border-radius:6px;padding:1px 6px 2px}
+.cday.on,.cday.on.out.past{border-color:var(--ink);opacity:1}
+.calleg{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:10px;font-size:11.5px;color:var(--soft)}
+.calleg span{display:inline-flex;align-items:center;gap:6px}.calleg i{margin:0;background:none}
+.calbar{display:flex;align-items:center;justify-content:flex-end;gap:8px;margin-top:12px;flex-wrap:wrap}
+.calbar .hint{flex:1;min-width:130px;margin:0}.calbar .hint.warn{color:var(--warn)}
+.caldays{margin:4px 0 0;font-size:14px;color:var(--soft)}
+.calfw{margin:10px 0 0;padding:10px 12px;border-radius:10px;background:var(--bg);font-size:14px}
+.callist{list-style:none;margin:10px 0 0;padding:0}
+.cev{border-top:1px solid var(--line)}
+.cevrow,.ctask{display:grid;grid-template-columns:62px minmax(0,1fr) auto;gap:10px;align-items:center;width:100%;min-height:52px;padding:9px 0}
+.cevrow{border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
+.cevrow em{font-style:normal;color:var(--soft);font-size:20px;transition:transform .2s}.cevrow[aria-expanded="true"] em{transform:rotate(90deg)}
+.ctask{grid-template-columns:62px auto minmax(0,1fr)}
+.cwhen{font-size:13px;font-weight:700;color:var(--soft);font-variant-numeric:tabular-nums;line-height:1.35}
+.cwhat{min-width:0;text-align:left}button.cwhat{border:0;background:none;color:inherit;font:inherit;padding:6px 0;cursor:pointer;min-height:44px}
+.cwhat b{display:block;font-size:15px;font-weight:700;overflow-wrap:anywhere}
+.cwhat small{display:block;color:var(--soft);font-size:12.5px;overflow-wrap:anywhere}
+.ctask.done .cwhat b{text-decoration:line-through;color:var(--soft)}
+.ctask.done .tchk svg{opacity:1}
+.evform{display:flex;flex-direction:column;gap:10px;padding:12px;margin-bottom:12px;border-radius:12px;background:var(--bg)}
+.evform .field input{background:var(--card);font-size:16px;padding:10px 11px;min-width:0;width:100%}
+.evform .hint{margin:0}.evform #evMsg:empty{display:none}
+.evtimes{display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
+.evform .exbtns{align-items:center}
+.evform .exbtns .btn{background:var(--ink);color:var(--bg);border:1px solid var(--ink)}
+.evform .exbtns .btn.ghost{background:none;color:var(--ink);border-color:var(--line)}
+@media (min-width:600px){.evtimes{grid-template-columns:1fr 1fr}}
 </style>
 </head>
 <body>
@@ -1211,13 +1257,32 @@ details.setsec[open]>summary{margin-bottom:12px}
           <div class="stack" id="folderRows"></div>
           <div class="frow" style="margin-top:10px"><label class="sr" for="folderNew">Nová složka</label><input id="folderNew" placeholder="Nová složka, např. Citáty" maxlength="30"><button type="button" class="btn sm" id="folderAdd">Přidat složku</button></div>
         </div>
+        <div id="noteForm">
         <div class="field" style="margin-top:14px"><label for="noteText" id="noteLabel">Nová poznámka</label><textarea id="noteText" rows="3" placeholder="Co tě napadlo…"></textarea></div>
         <div class="field" id="remindRow" style="margin-top:10px" hidden><label for="noteRemind">Připomenout (volitelné)</label><input id="noteRemind" type="datetime-local">
           <div class="calmode" id="calMode" role="radiogroup" aria-label="Kde připomenout"><button type="button" class="fchip" data-m="app" role="radio">Jen v appce</button><button type="button" class="fchip" data-m="both" role="radio">Appka + kalendář</button><button type="button" class="fchip" data-m="cal" role="radio">Jen kalendář</button></div>
           <div class="hint"><span id="calHint"></span> <button type="button" class="linkbtn" id="notifBtn" hidden>Povolit upozornění</button> <button type="button" class="linkbtn" id="gcalOff" hidden>Odpojit Google Kalendář</button></div></div>
         <div class="row" style="margin-top:10px"><button type="button" class="btn" id="noteSave">Uložit</button><button type="button" class="btn ghost" id="noteCancel" hidden>Zrušit úpravu</button></div>
+        </div>
       </div>
-      <div class="card">
+      <div class="card" id="calCard" hidden>
+        <div class="sumhead">
+          <button class="iconbtn" id="calPrev" aria-label="Předchozí měsíc"><svg viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg></button>
+          <p class="q caltitle" id="calTitle">Kalendář</p>
+          <button class="iconbtn" id="calNext" aria-label="Další měsíc"><svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></button>
+        </div>
+        <div class="calsum" id="calSum" hidden></div>
+        <div class="calgrid" id="calGrid"></div>
+        <div class="calleg" aria-hidden="true"><span><i class="l1"><u></u></i>1–2 věci</span><span><i class="l2"><u></u><u></u></i>3–4 nebo 3 h+</span><span><i class="l3"><u></u><u></u><u></u></i>5+ nebo 6 h+</span></div>
+        <div class="calbar"><span class="hint" id="calInfo" role="status"></span><button type="button" class="btn ghost sm" id="calToday" hidden>Dnes</button><button type="button" class="btn ghost sm" id="calRefresh">Obnovit</button></div>
+      </div>
+      <div class="card" id="calDayCard" hidden>
+        <p class="q" id="calDayT"></p>
+        <p class="caldays" id="calDayS"></p>
+        <p class="calfw" id="calFree" hidden></p>
+        <ul class="callist" id="calList"></ul>
+      </div>
+      <div class="card" id="noteListCard">
         <div class="field" style="margin-bottom:14px"><label class="sr" for="noteSearch">Hledat</label><input id="noteSearch" type="search" placeholder="Hledat ve všech poznámkách"></div>
         <h2 id="noteHead" style="font-size:26px;margin-bottom:6px">Myšlenky</h2>
         <button type="button" class="btn ghost sm" id="calRetry" style="margin-bottom:8px" hidden>Synchronizovat kalendář</button>
@@ -1323,7 +1388,7 @@ details.setsec[open]>summary{margin-bottom:12px}
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-<script src="app.js?v=43"></script>
+<script src="app.js?v=44"></script>
 <script type="module" src="ai.js?v=24"></script>
 </body>
 </html>

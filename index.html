@@ -919,9 +919,9 @@ details.setsec[open]>summary{margin-bottom:12px}
 .evform .exbtns .btn.ghost{background:none;color:var(--ink);border-color:var(--line)}
 @media (min-width:600px){.evtimes{grid-template-columns:1fr 1fr}}
 /* výstup */
-#coachCard{overflow:clip}
-.climbwrap{position:sticky;top:env(safe-area-inset-top,0px);z-index:3;margin:-16px -16px 12px;background:#0B0C0D}
-#climb{display:block;width:100%;height:236px;touch-action:pan-y}
+#climbCard{overflow:clip}
+.climbwrap{position:relative;margin:0 -16px 12px;background:#0B0C0D}
+#climb{display:block;width:100%;height:190px;touch-action:pan-y}
 .climbalt{position:absolute;left:16px;top:12px;pointer-events:none;color:#F0F0EC}
 .climbalt b{display:block;font-family:var(--f-display);font-weight:900;font-size:34px;line-height:1;font-variant-numeric:tabular-nums}
 .climbalt small{display:block;color:#8C9299;font-size:12.5px;margin-top:3px}
@@ -947,6 +947,10 @@ details.setsec[open]>summary{margin-bottom:12px}
 .discline .dscore{font-size:19px;min-width:0}
 .dalt{display:flex;align-items:baseline;justify-content:space-between;gap:10px}.dalt b{font-family:var(--f-display);font-weight:900;font-size:36px;line-height:1.1}.dalt small{color:var(--soft);font-size:13px;text-align:right}
 .daltbar{display:block;height:8px;border-radius:99px;background:var(--bg);overflow:hidden}.daltbar u{display:block;height:100%;border-radius:99px;background:var(--ink)}
+.cardhead{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px}.cardhead .sec-t{margin:0}
+.foldbtn{border:0;background:none;color:var(--soft);font:inherit;font-size:12.5px;font-weight:700;cursor:pointer;min-height:36px;padding:0 0 0 12px}
+.blk-train .foldbtn{color:#3A3F44}:root[data-theme="dark"] .blk-train .foldbtn{color:var(--soft)}
+.climbcard .cardhead{margin-bottom:10px}
 </style>
 </head>
 <body>
@@ -998,14 +1002,8 @@ details.setsec[open]>summary{margin-bottom:12px}
       </div>
 
       <div class="card coach" id="coachCard" hidden>
-        <div class="climbbox"><div class="climbwrap"><canvas id="climb" role="img" aria-label="Výstup: schody z tvých posledních 14 dní a dneška"></canvas>
-          <div class="climbalt"><b id="climbAlt">0 m</b><small id="climbSub"></small></div>
-          <button type="button" class="climbplay" id="climbReplay" aria-label="Přehrát cestu za posledních 14 dní" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg></button></div>
-        <p class="climbh" id="climbHead"></p><p class="climbt" id="climbText" aria-live="polite"></p>
-        <div id="mustWrap"><p class="lbl" style="margin:16px 0 4px">Co dnes musíš</p><div id="mustList"></div></div></div>
-        <div class="discline" id="discLine" hidden></div>
         <div class="cready" id="coachReady"></div>
-        <p class="lbl" id="coachPlanT" style="margin:14px 0 2px">K tomu</p>
+        <p class="lbl" id="coachPlanT" style="margin:14px 0 2px">Dnešní plán</p>
         <div id="coachPlan"></div>
         <div id="coachWatchWrap"><p class="lbl" style="margin:14px 0 8px">Kouč hlídá</p><div class="cwatch" id="coachWatch"></div></div>
       </div>
@@ -1015,7 +1013,7 @@ details.setsec[open]>summary{margin-bottom:12px}
 
       <div class="card" id="ranoCard">
         <button type="button" class="foldrow" data-fold="rano" hidden></button>
-        <p class="sec-t">Ráno</p>
+        <div class="cardhead"><p class="sec-t">Ráno</p><button type="button" class="foldbtn" aria-expanded="true">Sbalit</button></div>
         <div class="fields">
           <div class="field full"><label for="f-weight">Váha (ráno po záchodě)</label><div class="unit"><input id="f-weight" type="number" inputmode="decimal" step="0.1" min="30" max="200" placeholder="—"><span>kg</span></div><div class="hint" id="weightWeek"></div></div>
           <div class="field"><label for="f-bed">Šel spát (minulá noc)</label><input id="f-bed" type="time"></div>
@@ -1027,7 +1025,7 @@ details.setsec[open]>summary{margin-bottom:12px}
 
       <div class="card blk-train" id="trainCard">
         <button type="button" class="foldrow" data-fold="train" hidden></button>
-        <p class="sec-t">Trénink</p>
+        <div class="cardhead"><p class="sec-t">Trénink</p><button type="button" class="foldbtn" aria-expanded="true">Sbalit</button></div>
         <div id="pauseTrain" hidden></div>
         <div class="checks" id="trainBox"></div>
         <button type="button" class="btn ghost sm" id="openPlan" style="margin-top:10px">Upravit plán týdne</button>
@@ -1053,8 +1051,9 @@ details.setsec[open]>summary{margin-bottom:12px}
         </div>
       </div>
 
-      <div class="card">
-        <p class="sec-t" id="foodCard">Jídlo</p>
+      <div class="card" id="foodCard">
+        <button type="button" class="foldrow" data-fold="food" hidden></button>
+        <div class="cardhead"><p class="sec-t">Jídlo</p><button type="button" class="foldbtn" aria-expanded="true">Sbalit</button></div>
         <div class="macros">
           <div class="macro"><div class="mrow"><span>Kalorie</span><span><b id="mKcal">0</b> <small id="mKcalT"></small></span></div><div class="bar-track"><div class="bar-fill" id="mKcalBar" style="width:0%"></div></div></div>
           <div class="macro"><div class="mrow"><span>Bílkoviny</span><span><b id="mProt">0</b> <small id="mProtT"></small></span></div><div class="bar-track"><div class="bar-fill sage" id="mProtBar" style="width:0%"></div></div></div>
@@ -1109,9 +1108,20 @@ details.setsec[open]>summary{margin-bottom:12px}
         <div class="hint">Součet se počítá sám z jídel. Číslo můžeš i přepsat ručně.</div>
       </div>
 
+      <div class="card climbcard" id="climbCard" hidden>
+        <button type="button" class="foldrow" data-fold="climb" hidden></button>
+        <div class="cardhead"><p class="sec-t">Výstup</p><button type="button" class="foldbtn" aria-expanded="true">Sbalit</button></div>
+        <div class="climbwrap"><canvas id="climb" role="img" aria-label="Výstup: schody z tvých posledních 14 dní a dneška"></canvas>
+          <div class="climbalt"><b id="climbAlt">0 m</b><small id="climbSub"></small></div>
+          <button type="button" class="climbplay" id="climbReplay" aria-label="Přehrát cestu za posledních 14 dní" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg></button></div>
+        <p class="climbh" id="climbHead"></p><p class="climbt" id="climbText" aria-live="polite"></p>
+        <div id="mustWrap"><p class="lbl" style="margin:16px 0 4px">Co dnes musíš</p><div id="mustList"></div></div>
+        <div class="discline" id="discLine" hidden></div>
+      </div>
+
       <div class="card blk-dark" id="habitCard">
         <button type="button" class="foldrow" data-fold="hab" hidden></button>
-        <p class="sec-t">Návyky</p>
+        <div class="cardhead"><p class="sec-t">Návyky</p><button type="button" class="foldbtn" aria-expanded="true">Sbalit</button></div>
         <div class="checks" id="habitBox"></div>
         <input id="mr-photo" type="file" accept="image/*" multiple hidden>
       </div>
@@ -1450,7 +1460,7 @@ details.setsec[open]>summary{margin-bottom:12px}
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="climb.js?v=1"></script>
-<script src="app.js?v=46"></script>
+<script src="app.js?v=47"></script>
 <script type="module" src="ai.js?v=24"></script>
 </body>
 </html>

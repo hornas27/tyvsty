@@ -1169,34 +1169,35 @@
   }
 
   // ---------- Dnes: hotové karty se sbalí do jednoho řádku (rozhodne se při otevření dne, ne během psaní) ----------
-  function foldState(k) {
-    if (state.foldKey === k && state.folds) return state.folds;
-    const d = state.days[k] || {}, f = {};
-    if (k <= todayKey()) {
-      f.rano = d.weight != null && !!d.bed && !!d.wake && !!d.energy;
-      f.train = !!d.training && !pauseOf(k);
-      f.hab = !!allHabits(d, k) && weeklyFor(k).every(h => (d.habits || {})[h.k] || weeklyCount(h, k) >= h.perWeek);
-    }
-    if (state.daysLoaded) { state.foldKey = k; state.folds = f; } // rozhodnout až s načtenými daty, pak už se během psaní nemění
-    return f;
-  }
+  // karty na Dnes se sbalují jen ručně; stav se pamatuje v telefonu (localStorage tvt-folds2)
+  const FOLDS = { rano: "ranoCard", train: "trainCard", food: "foodCard", climb: "climbCard", hab: "habitCard" };
+  let foldMem = null;
+  const folds = () => { if (!foldMem) { try { foldMem = JSON.parse(localStorage.getItem("tvt-folds2") || "{}") || {}; } catch (e) { foldMem = {}; } } return foldMem; };
+  function setFold(name, on) { folds()[name] = !!on; try { localStorage.setItem("tvt-folds2", JSON.stringify(foldMem)); } catch (e) {} renderFolds(state.key); }
   function renderFolds(k) {
-    const f = foldState(k), d = state.days[k] || {}, p = planOf(k);
-    const set = (card, on, txt) => { const c = $(card), b = c.querySelector(".foldrow"); c.classList.toggle("folded", !!on); b.hidden = !on; if (on) b.innerHTML = `<span><b>${txt[0]} ✓</b><small>${esc(txt[1])}</small></span><i>Upravit</i>`; };
+    const f = folds(), d = state.days[k] || {}, p = planOf(k), s = state.settings;
+    const set = (name, txt, ok) => { const c = $(FOLDS[name]), b = c.querySelector(".foldrow"), on = !!f[name]; c.classList.toggle("folded", on); b.hidden = !on; b.setAttribute("aria-expanded", "false"); if (on) b.innerHTML = `<span><b>${txt[0]}${ok ? " ✓" : ""}</b><small>${esc(txt[1] || "nic zapsaného")}</small></span><i>Rozbalit</i>`; const h = c.querySelector(".foldbtn"); if (h) h.setAttribute("aria-expanded", String(!on)); };
     const h = sleepHours(d.bed, d.wake);
-    set("ranoCard", f.rano, ["Ráno", [d.weight != null && nf1.format(d.weight) + " kg", h != null && "spánek " + fmtHM(h), d.energy && "energie " + d.energy + "/5"].filter(Boolean).join(" · ")]);
+    set("rano", ["Ráno", [d.weight != null && nf1.format(d.weight) + " kg", h != null && "spánek " + fmtHM(h), d.energy && "energie " + d.energy + "/5"].filter(Boolean).join(" · ")], d.weight != null && !!d.bed && !!d.wake && !!d.energy);
     let tt = planName(p);
-    if (p.type === "gym") { const ids = exIdsFor(k), n = ids.filter(id => (((d.lifts || {})[id]) || {}).w != null).length; tt += " · " + n + "/" + ids.length + " cviků zapsáno"; }
+    if (pauseOf(k)) tt = PAUSE_NAME[pauseOf(k).type];
+    else if (p.type === "gym") { const ids = exIdsFor(k), n = ids.filter(id => (((d.lifts || {})[id]) || {}).w != null).length; tt += " · " + n + "/" + ids.length + " cviků zapsáno"; }
     else { const l = runOf(k); if (l) tt += " · " + [l.km && nf1.format(l.km) + " km", fmtDur(l.sec)].filter(Boolean).join(" · "); }
     if (d.rpe) tt += " · náročnost " + d.rpe + "/10";
-    set("trainCard", f.train, ["Trénink", tt]);
-    set("habitCard", f.hab, ["Návyky", "všechny splněné" + (mrunOf(k) ? " · ranní běh " + nf1.format(mrunOf(k).km || 0) + " km" : "")]);
+    set("train", ["Trénink", tt], !!d.training);
+    const pt = proteinTarget();
+    set("food", ["Jídlo", (d.kcal != null ? nf0.format(d.kcal) : "0") + " / " + nf0.format(s.kcalTarget) + " kcal" + (pt ? " · bílkoviny " + (d.protein != null ? nf0.format(d.protein) : 0) + "/" + pt + " g" : "") + (mealsOf(d).length ? " · " + mealsOf(d).length + " jídel" : "")], d.kcal != null && d.kcal >= s.kcalTarget);
+    const hs = habitsFor(k), hn = hs.filter(x => (d.habits || {})[x.k]).length;
+    set("hab", ["Návyky", hn + " z " + hs.length + " splněno" + (mrunOf(k) ? " · ranní běh " + nf1.format(mrunOf(k).km || 0) + " km" : "")], hn === hs.length);
+    const m = dayMeters(k);
+    set("climb", ["Výstup", nf0.format(altitude(k)) + " m" + (m != null ? " · +" + m + " m dnes" : "") + " · " + (dayStreak().cur ? dniV(dayStreak().cur) : "nová série")], m >= 100);
   }
   function bindFolds() {
-    ["ranoCard", "trainCard", "habitCard"].forEach(id => $(id).querySelector(".foldrow").addEventListener("click", e => {
-      const name = e.currentTarget.dataset.fold; state.folds = { ...(state.folds || {}), [name]: false }; renderFolds(state.key);
-    }));
-    document.addEventListener("visibilitychange", () => { if (!document.hidden) state.foldKey = null; });
+    Object.keys(FOLDS).forEach(name => {
+      const c = $(FOLDS[name]);
+      c.querySelector(".foldrow").addEventListener("click", () => setFold(name, false));
+      const b = c.querySelector(".foldbtn"); if (b) b.addEventListener("click", () => setFold(name, true));
+    });
   }
 
   // ---------- záloha: stáhnout / nahrát všechna data (JSON) ----------
@@ -1226,7 +1227,7 @@
       if (b.settings) { state.settings = { ...state.settings, ...b.settings }; jobs.push(store.saveSettings(state.settings)); }
       await trackSave(Promise.all(jobs));
       $("bkMsg").textContent = "Hotovo ✓ Nahráno " + Object.keys(b.days).length + " " + dni(Object.keys(b.days).length) + ".";
-      state.formKey = null; state.foldKey = null; exDefsRef = null;
+      state.formKey = null; exDefsRef = null;
     } catch (e) { $("bkMsg").textContent = "Nahrání se nepovedlo: " + (e.code || e.message); }
   }
   function bindBackup() {
@@ -1958,8 +1959,8 @@
   }
   function renderCoach() {
     const k = state.key, card = $("coachCard");
-    if (state.settings.coachOff || k !== todayKey()) { card.hidden = true; return; }
-    card.hidden = false;
+    if (state.settings.coachOff || k !== todayKey()) { card.hidden = true; $("climbCard").hidden = true; return; }
+    card.hidden = false; $("climbCard").hidden = false;
     const r = readiness(k), pz = pauseOf(k), plan = coachPlan(k);
     if (pz) {
       const d = state.days[k] || {};
@@ -1967,7 +1968,7 @@
     } else $("coachReady").innerHTML = r ? `<span class="rmini ${r.cls}">${r.score}</span><div><b class="rhead ${r.cls}">${r.head}</b><p class="rwhy">${esc(r.why)} <span>${r.facts.map(f => f[0] + " " + f[1]).join(" · ")}</span></p></div>` : `<p class="rwhy">Zapiš spánek a energii a kouč řekne, jestli dnes jet naplno.</p>`;
     renderClimb(k, plan, pz);
     const extra = pz ? plan : plan.filter(t => !t.id);
-    $("coachPlanT").textContent = pz ? "Dnešní plán" : "K tomu";
+    $("coachPlanT").textContent = "Dnešní plán";
     $("coachPlan").innerHTML = extra.map(t => `<div class="ctask"><i class="${t.done ? "y" : t.done === null ? "o" : ""}" aria-label="${t.done ? "hotovo" : t.done === null ? "večer" : "zbývá"}"></i><div><b>${esc(t.t)}</b><small>${esc(t.s)}</small></div></div>`).join("");
     renderDiscLine();
     const w = coachWatch(k);
@@ -2015,13 +2016,18 @@
     const d = state.days[k] || {}, sub = x => {
       const p = plan.find(t => t.id === x.id), bits = [];
       if (x.id === "training" && p && x.st !== "done") bits.push(p.s);
+      if (x.id === "habits") bits.push(x.n + " z " + x.of + " hotovo" + (x.st === "done" ? "" : " · odškrtáváš dole v Návycích"));
       if (x.id === "food") bits.push(d.kcal != null ? "zatím " + nf0.format(d.kcal) + (proteinTarget() ? " · bílkoviny " + (d.protein != null ? nf0.format(d.protein) : 0) + "/" + proteinTarget() + " g" : "") : "zapisuj jídla během dne");
       if (x.id === "sleep") bits.push(d.bed ? "usnul jsi " + d.bed + (x.st === "fail" ? ", dnes už nejde" : "") : "zapiš, kdy jsi šel spát");
       if (x.st === "open" && ym && (x.id === "training" ? ym.training : ym.habits.some(hb => "h-" + hb.k === x.id))) bits.push("včera vynecháno, nikdy 2× po sobě");
       return bits.filter(Boolean).join(" · ");
     };
-    const row = x => `<button type="button" class="must ${x.st}" data-must="${esc(x.id)}" ${x.id === "food" || x.id === "sleep" ? "" : `role="checkbox" aria-checked="${x.st === "done"}"`}><span class="mchk">${CHK2}</span><span class="mtx"><b>${esc(x.t)}</b>${sub(x) ? `<small>${esc(sub(x))}</small>` : ""}</span><em>${x.st === "fail" ? "0" : "+" + x.m} m</em></button>`;
-    const shown = items.filter(x => x.st !== "done" || climbUI.keep[x.id]), done = items.filter(x => x.st === "done" && !climbUI.keep[x.id]);
+    const row = x => `<button type="button" class="must ${x.st}" data-must="${esc(x.id)}" ${x.id === "food" || x.id === "sleep" || x.id === "habits" ? "" : `role="checkbox" aria-checked="${x.st === "done"}"`}><span class="mchk">${CHK2}</span><span class="mtx"><b>${esc(x.t)}</b>${sub(x) ? `<small>${esc(sub(x))}</small>` : ""}</span><em>${x.st === "fail" ? "0" : x.id === "habits" && x.st !== "done" ? "+" + x.got + "/" + x.m : "+" + x.m} m</em></button>`;
+    // návyky jsou dole v kartě Návyky → tady jen jeden řádek (ať nejsou dvakrát)
+    const hs = items.filter(x => x.id.startsWith("h-")), hDone = hs.filter(x => x.st === "done"), hm2 = hDone.reduce((a, x) => a + x.m, 0), hAll = hs.reduce((a, x) => a + x.m, 0);
+    const rowsAll = items.filter(x => !x.id.startsWith("h-"));
+    if (hs.length) rowsAll.splice(items[0].id === "training" ? 1 : 0, 0, { id: "habits", m: hAll, st: hDone.length === hs.length ? "done" : "open", t: "Návyky", got: hm2, n: hDone.length, of: hs.length });
+    const shown = rowsAll.filter(x => x.st !== "done" || climbUI.keep[x.id]), done = rowsAll.filter(x => x.st === "done" && !climbUI.keep[x.id]);
     $("mustWrap").hidden = !!pz;
     $("mustList").innerHTML = shown.map(row).join("") + (done.length ? `<button type="button" class="mustdone" id="mustDone" aria-expanded="${climbUI.open}"><span class="mchk">${CHK2}</span><b>Hotovo ${done.length}</b><em>+${done.reduce((a, x) => a + x.m, 0)} m</em><i aria-hidden="true">›</i></button>${climbUI.open ? done.map(row).join("") : ""}` : "");
     if (!climbUI.ctl || !ready) return;
@@ -2037,9 +2043,9 @@
       if (e.target.closest("#mustDone")) { climbUI.open = !climbUI.open; renderCoach(); return; }
       const b = e.target.closest("[data-must]"); if (!b) return;
       const id = b.dataset.must;
-      if (id === "food" || id === "sleep") { // jídlo a spánek se splní zápisem → na jejich kartu
-        if (id === "sleep") { state.folds = { ...(state.folds || {}), rano: false }; renderFolds(state.key); }
-        const el = id === "sleep" ? $("f-bed") : $("foodCard"); el.scrollIntoView({ behavior: "smooth", block: "center" }); if (id === "sleep") el.focus({ preventScroll: true });
+      if (id === "food" || id === "sleep" || id === "habits") { // splní se zápisem / dole v Návycích → rozbalit a ukázat
+        const fold = { sleep: "rano", food: "food", habits: "hab" }[id]; if (folds()[fold]) setFold(fold, false);
+        const el = id === "sleep" ? $("f-bed") : $(FOLDS[fold]); el.scrollIntoView({ behavior: "smooth", block: id === "habits" ? "start" : "center" }); if (id === "sleep") el.focus({ preventScroll: true });
         return;
       }
       const it = dayItems(state.key).find(x => x.id === id); if (!it) return;

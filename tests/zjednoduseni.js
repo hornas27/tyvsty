@@ -8,10 +8,17 @@ const { chromium } = require('playwright'); const SP = process.env.OUT; const fs
     localStorage.setItem('tvt-days', JSON.stringify({ '2026-11-15': { date: '2026-11-15', weight: 86.6, bed: '23:00', wake: '07:10', energy: 4, training: true, habits: H, lifts: { incline: { w: 60, r: 8 } } } }));
   });
   await p.reload(); await p.waitForTimeout(800);
-  const folds = await p.evaluate(() => ['ranoCard', 'trainCard', 'habitCard'].map(id => { const c = document.getElementById(id); return id + ': ' + (c.classList.contains('folded') ? 'sbaleno · ' + c.querySelector('.foldrow').innerText.replace(/\n/g, ' | ') : 'otevřeno'); }));
+  const CARDS = ['ranoCard', 'trainCard', 'foodCard', 'climbCard', 'habitCard'], st = () => p.evaluate(c => c.map(id => { const x = document.getElementById(id); return id + ': ' + (x.classList.contains('folded') ? 'sbaleno · ' + x.querySelector('.foldrow').innerText.replace(/\n/g, ' | ') : 'otevřeno'); }), CARDS);
+  const bad = [], ok = (n, c, x) => { if (!c) bad.push(n + ' ' + JSON.stringify(x)); };
+  ok('nic se nesbalí samo', (await st()).every(x => /otevřeno/.test(x)), await st());
+  for (const id of CARDS) { await p.click(`#${id} .foldbtn`); await p.waitForTimeout(100); }
+  const folds = await st(); ok('vše ručně sbaleno', folds.every(x => /sbaleno/.test(x)), folds);
   await p.screenshot({ path: SP + '/z1_folded.png', fullPage: true });
+  await p.reload(); await p.waitForTimeout(800); ok('po znovuotevření zůstane', (await st()).every(x => /sbaleno/.test(x)), await st());
   await p.click('#ranoCard .foldrow'); await p.waitForTimeout(200);
   const ranoOpen = await p.isVisible('#f-weight');
+  await p.click('#trainCard .foldbtn').catch(() => {}); await p.click('#foodCard .foldrow'); await p.reload(); await p.waitForTimeout(800); ok('poslední stav drží', /rano.*otevřeno/i.test((await st())[0]) && /otevřeno/.test((await st())[2]) && /sbaleno/.test((await st())[1]), await st());
+  if (bad.length) errs.push(...bad);
   // Nastavení: sekce zavřené, otevřít Data a záloha
   await p.click('nav.tabs button[data-view="settings"]'); await p.waitForTimeout(300);
   const secs = await p.$$eval('#v-settings details.setsec', e => e.map(d => d.querySelector('summary b').textContent + (d.open ? ' (otevřeno)' : '')));

@@ -14,7 +14,7 @@ const { chromium } = require('playwright'); const SP = process.env.OUT;
     localStorage.setItem('tvt-days', JSON.stringify(days));
   });
   await p.reload(); await p.waitForTimeout(800);
-  const today = await p.evaluate(() => ({ line: document.getElementById('discLine').innerText, plan: document.getElementById('coachPlan').innerText.split('\n').slice(0, 6).join(' | '), watch: document.getElementById('coachWatch').innerText }));
+  const today = await p.evaluate(() => ({ line: document.getElementById('dWeekT').innerText, plan: document.getElementById('coachPlan').innerText.split('\n').slice(0, 6).join(' | '), watch: document.getElementById('coachWatch').innerText }));
   await p.locator('#coachCard').screenshot({ path: SP + '/d1_coach.png' });
   await p.click('nav.tabs button[data-view="overview"]'); await p.waitForTimeout(400);
   const ov = await p.evaluate(() => ({ status: document.getElementById('discStatus').innerText, streak: document.getElementById('discStreak').innerText, parts: document.getElementById('discParts').innerText.replace(/\n/g, ' ') }));

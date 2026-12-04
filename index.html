@@ -918,39 +918,27 @@ details.setsec[open]>summary{margin-bottom:12px}
 .evform .exbtns .btn{background:var(--ink);color:var(--bg);border:1px solid var(--ink)}
 .evform .exbtns .btn.ghost{background:none;color:var(--ink);border-color:var(--line)}
 @media (min-width:600px){.evtimes{grid-template-columns:1fr 1fr}}
-/* výstup */
-#climbCard{overflow:clip}
-.climbwrap{position:relative;margin:0 -16px 12px;background:#0B0C0D}
-#climb{display:block;width:100%;height:190px;touch-action:pan-y}
-.climbalt{position:absolute;left:16px;top:12px;pointer-events:none;color:#F0F0EC}
-.climbalt b{display:block;font-family:var(--f-display);font-weight:900;font-size:34px;line-height:1;font-variant-numeric:tabular-nums}
-.climbalt small{display:block;color:#8C9299;font-size:12.5px;margin-top:3px}
-.climbplay{position:absolute;right:12px;top:10px;width:44px;height:44px;border-radius:50%;border:1px solid #272B2F;background:#121416;cursor:pointer;display:grid;place-items:center;padding:0}
-.climbplay svg{width:18px;height:18px;fill:#F0F0EC}
-.climbh{margin:0;font-family:var(--f-display);font-weight:900;font-size:27px;line-height:1.1}.climbh.good{color:var(--good)}
-.climbt{margin:4px 0 0;font-size:14px;color:var(--soft)}
-.must,.mustdone{display:grid;grid-template-columns:24px minmax(0,1fr) auto;gap:12px;align-items:center;width:100%;min-height:48px;padding:7px 0;border:0;border-top:1px solid var(--line);background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
-#mustList>:first-child{border-top:0}
-.mchk{width:24px;height:24px;border-radius:50%;border:1.5px solid var(--soft);display:grid;place-items:center;transition:transform .35s cubic-bezier(.2,2.2,.4,1),background .15s}
-.mchk svg{width:14px;height:14px;fill:none;stroke:var(--bg);stroke-width:3.5;opacity:0}
-.must.done .mchk,.mustdone .mchk{background:var(--good);border-color:var(--good)}.must.done .mchk svg,.mustdone .mchk svg{opacity:1}
-.must:active .mchk{transform:scale(.7)}
-.mtx b{display:block;font-size:15px;font-weight:700;overflow-wrap:anywhere}.mtx small{display:block;color:var(--soft);font-size:12.5px;margin-top:1px}
-.must.done .mtx b{color:var(--soft);text-decoration:line-through}
-.must em,.mustdone em{font-style:normal;font-family:var(--f-display);font-weight:900;font-size:17px;color:var(--soft);white-space:nowrap}
-.must.done em,.mustdone em{color:var(--good)}
-.must.fail .mchk{border-style:dashed}.must.fail .mtx b,.must.fail em{color:var(--soft)}.must.fail em{color:var(--bad)}
-.mustdone{grid-template-columns:24px minmax(0,1fr) auto 14px}.mustdone b{font-size:14px;color:var(--soft)}.mustdone i{font-style:normal;font-size:20px;color:var(--soft);transition:transform .2s}.mustdone[aria-expanded="true"] i{transform:rotate(90deg)}
 .rmini{flex:none;width:46px;height:46px;border-radius:50%;border:3px solid currentColor;display:grid;place-items:center;font-family:var(--f-display);font-weight:900;font-size:19px}
 .rmini.good{color:var(--good)}.rmini.warn{color:var(--warn)}.rmini.bad{color:var(--bad)}
 .cready .rwhy span{color:var(--soft)}
 .discline .dscore{font-size:19px;min-width:0}
-.dalt{display:flex;align-items:baseline;justify-content:space-between;gap:10px}.dalt b{font-family:var(--f-display);font-weight:900;font-size:36px;line-height:1.1}.dalt small{color:var(--soft);font-size:13px;text-align:right}
-.daltbar{display:block;height:8px;border-radius:99px;background:var(--bg);overflow:hidden}.daltbar u{display:block;height:100%;border-radius:99px;background:var(--ink)}
 .cardhead{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px}.cardhead .sec-t{margin:0}
 .foldbtn{border:0;background:none;color:var(--soft);font:inherit;font-size:12.5px;font-weight:700;cursor:pointer;min-height:36px;padding:0 0 0 12px}
 .blk-train .foldbtn{color:#3A3F44}:root[data-theme="dark"] .blk-train .foldbtn{color:var(--soft)}
-.climbcard .cardhead{margin-bottom:10px}
+/* kruh dne */
+.climbcard{text-align:center}
+.dring{display:block;width:190px;height:190px;margin:0 auto}
+.dring .dnum{font-family:var(--f-display);font-weight:900;font-size:58px;fill:var(--ink)}.dring .dlab{font-size:13px;fill:var(--soft)}
+.dh{margin:6px 0 0;font-family:var(--f-display);font-weight:900;font-size:28px;line-height:1.1}.dh.good{color:var(--good)}.dh.warn{color:var(--warn)}.dh.bad{color:var(--bad)}
+.dsub{margin:4px auto 0;max-width:320px;font-size:14.5px;color:var(--soft);line-height:1.4}
+.dmiss{margin-top:12px}.dmiss .lbl{margin:0 0 4px}
+.dchip{display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:0 14px;margin:4px;border-radius:99px;border:1px solid var(--line);background:none;color:var(--ink);font:inherit;font-size:14px;font-weight:700;cursor:pointer}
+.dchip span{color:var(--soft);font-weight:500}.dchip.go{border-color:var(--ink)}
+.dweek{display:grid;grid-template-columns:repeat(7,1fr);margin-top:18px}
+.dday i{display:block;width:14px;height:14px;margin:0 auto 6px;border-radius:50%;box-sizing:border-box;border:1.5px solid var(--line)}
+.dday i.g{background:var(--good);border-color:var(--good)}.dday i.s{background:var(--line);border-color:var(--line)}.dday i.p{border-style:dashed;border-color:var(--soft)}
+.dday small{font-size:11px;color:var(--soft)}.dday.now i{border:2px solid var(--ink)}.dday.now i.g{border-color:var(--good)}.dday.now small{color:var(--ink);font-weight:700}
+.dwt{margin:8px 0 0;font-size:13.5px}
 </style>
 </head>
 <body>
@@ -1110,13 +1098,11 @@ details.setsec[open]>summary{margin-bottom:12px}
 
       <div class="card climbcard" id="climbCard" hidden>
         <button type="button" class="foldrow" data-fold="climb" hidden></button>
-        <div class="cardhead"><p class="sec-t">Výstup</p><button type="button" class="foldbtn" aria-expanded="true">Sbalit</button></div>
-        <div class="climbwrap"><canvas id="climb" role="img" aria-label="Výstup: schody z tvých posledních 14 dní a dneška"></canvas>
-          <div class="climbalt"><b id="climbAlt">0 m</b><small id="climbSub"></small></div>
-          <button type="button" class="climbplay" id="climbReplay" aria-label="Přehrát cestu za posledních 14 dní" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg></button></div>
-        <p class="climbh" id="climbHead"></p><p class="climbt" id="climbText" aria-live="polite"></p>
-        <div id="mustWrap"><p class="lbl" style="margin:16px 0 4px">Co dnes musíš</p><div id="mustList"></div></div>
-        <div class="discline" id="discLine" hidden></div>
+        <div class="cardhead"><p class="sec-t">Disciplína</p><button type="button" class="foldbtn" aria-expanded="true">Sbalit</button></div>
+        <svg id="dRing" class="dring" viewBox="0 0 200 200" role="img" aria-label="Dnešní disciplína ze 100"></svg>
+        <p class="dh" id="dHead"></p><p class="dsub" id="dSub" aria-live="polite"></p>
+        <div class="dmiss" id="dMiss"></div>
+        <div class="dweek" id="dWeek"></div><p class="dwt" id="dWeekT"></p>
       </div>
 
       <div class="card blk-dark" id="habitCard">
@@ -1459,8 +1445,7 @@ details.setsec[open]>summary{margin-bottom:12px}
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-<script src="climb.js?v=1"></script>
-<script src="app.js?v=47"></script>
+<script src="app.js?v=48"></script>
 <script type="module" src="ai.js?v=24"></script>
 </body>
 </html>

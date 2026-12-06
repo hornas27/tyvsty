@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="cs"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Test budíku – Ty vs. Ty</title>
+<style>
+body{margin:0;padding:20px;background:#111;color:#eee;font:16px/1.45 system-ui,sans-serif}
+h1{font-size:22px;margin:0 0 6px}p{color:#aaa;margin:0 0 18px}
+a{display:block;margin:0 0 12px;padding:16px;border-radius:14px;background:#222;color:#fff;text-decoration:none;border:1px solid #333}
+a b{display:block;font-size:17px}a small{color:#999}
+</style></head><body>
+<h1>Test budíku</h1>
+<p>Klepni postupně na tlačítka A–F. Po každém se vrať sem a zapiš si, co se stalo: otevřely se Hodiny? Byl tam předvyplněný budík 6:30? Nic se nestalo?</p>
+<a href="intent:#Intent;action=android.intent.action.SET_ALARM;i.android.intent.extra.alarm.HOUR=6;i.android.intent.extra.alarm.MINUTES=30;S.android.intent.extra.alarm.MESSAGE=Ty%20vs.%20Ty;end"><b>A · Budík 6:30</b><small>obecně, vybere appku s budíkem</small></a>
+<a href="intent:#Intent;action=android.intent.action.SET_ALARM;package=com.google.android.deskclock;i.android.intent.extra.alarm.HOUR=6;i.android.intent.extra.alarm.MINUTES=30;S.android.intent.extra.alarm.MESSAGE=Ty%20vs.%20Ty;end"><b>B · Budík 6:30 v Google Hodinách</b><small>přímo Google Hodiny</small></a>
+<a href="intent:#Intent;action=android.intent.action.SET_ALARM;package=com.google.android.deskclock;i.android.intent.extra.alarm.HOUR=6;i.android.intent.extra.alarm.MINUTES=30;S.android.intent.extra.alarm.MESSAGE=Ty%20vs.%20Ty;B.android.intent.extra.alarm.SKIP_UI=true;end"><b>C · Budík 6:30 rovnou uložit</b><small>bez potvrzování (pak ho v Hodinách smaž)</small></a>
+<a href="intent:#Intent;action=android.intent.action.SHOW_ALARMS;end"><b>D · Ukázat budíky</b><small>otevře seznam budíků</small></a>
+<a href="intent://#Intent;package=com.google.android.deskclock;end"><b>E · Otevřít Google Hodiny</b><small>jen spustí appku</small></a>
+<a href="intent:#Intent;action=android.intent.action.SET_ALARM;package=com.sec.android.app.clockpackage;i.android.intent.extra.alarm.HOUR=6;i.android.intent.extra.alarm.MINUTES=30;end"><b>F · Budík 6:30 v Samsung Hodinách</b><small>kdybys měl Samsung</small></a>
+</body></html>

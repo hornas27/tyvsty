@@ -1445,6 +1445,19 @@ details.setsec[open]>summary{margin-bottom:12px}
         <ul class="chlist" id="psList" style="margin-top:12px"></ul>
       </details>
 
+      <details class="card setsec" id="spCard" data-sec="budik">
+        <summary><span><b>Budík a večerka</b><small>kdy vstáváš a kdy jít spát</small></span></summary>
+        <div class="hint" style="margin:0 0 12px">Budík si nastav v Google Hodinách jako opakovaný. Appka zvonit neumí, ale spočítá ti večerku, připomene ji přes Google Kalendář a hlídá, jestli spíš dost.</div>
+        <div class="psrow">
+          <div class="field"><label for="spWake">Budík Po–Pá</label><input id="spWake" type="time"></div>
+          <div class="field"><label for="spWakeWe">Budík So–Ne (nepovinné)</label><input id="spWakeWe" type="time"></div>
+        </div>
+        <p class="hint" id="spInfo" style="margin:10px 0 0"></p>
+        <div class="row" style="margin-top:12px"><button type="button" class="btn" id="spSave">Uložit</button></div>
+        <div class="row" style="margin-top:10px"><button type="button" class="btn ghost" id="spCal" hidden>Připomínat večerku v Google Kalendáři</button><button type="button" class="linkbtn" id="spCalOff" hidden>Odebrat z Kalendáře</button></div>
+        <p class="hint" id="spCalState" style="margin:6px 0 0"></p>
+      </details>
+
       <details class="card setsec" data-sec="kouc">
         <summary><span><b>Kouč a návyky</b><small>vypínač kouče, vlastní návyky</small></span></summary>
         <label class="switch"><input type="checkbox" id="coachOff"><span>Kouč na záložce Dnes</span></label>
@@ -1498,7 +1511,7 @@ details.setsec[open]>summary{margin-bottom:12px}
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-<script src="app.js?v=49"></script>
+<script src="app.js?v=50"></script>
 <script type="module" src="ai.js?v=24"></script>
 </body>
 </html>

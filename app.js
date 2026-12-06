@@ -1470,7 +1470,7 @@
     if (!p.optional) out.push({ id: "training", w: 40, st: trainDone(k) ? "done" : "open", t: planName(p) });
     hs.forEach(h => out.push({ id: "h-" + h.k, w: 30 / hs.length, st: (d.habits || {})[h.k] ? "done" : "open", t: h.s || h.t }));
     out.push({ id: "food", w: 15, st: d.kcal != null && d.kcal >= tgt ? "done" : "open", t: nf0.format(tgt) + " kcal" });
-    out.push({ id: "sleep", w: 15, st: b == null ? "open" : b <= SLEEP_WIN[1] ? "done" : "fail", t: "Usnout do 23:30" });
+    out.push({ id: "sleep", w: 15, st: b == null ? "open" : sleepSt(k), t: "Usnout do " + fmtMin(sleepLimit(k)) + " a spát " + fmtH0(sleepMinH()) + " h+" });
     const sum = out.reduce((a, x) => a + x.w, 0); let left = 100;
     out.forEach(x => { x.raw = x.w / sum * 100; x.m = Math.floor(x.raw); left -= x.m; });
     out.slice().sort((a, b2) => (b2.raw - b2.m) - (a.raw - a.m)).slice(0, left).forEach(x => { x.m++; });
@@ -1499,9 +1499,9 @@
       if (!planOf(k).optional) { trOf++; if (trainDone(k)) trN++; }
       habitsFor(k).forEach(h => { hOf++; if ((d.habits || {})[h.k]) hN++; });
       if (d.kcal != null && d.kcal >= (d.kcalT || s.kcalTarget)) kN++;
-      const b = bedMin(d.bed); if (b != null && b <= SLEEP_WIN[1]) slN++;
+      if (sleepSt(k) === "done") slN++;
     });
-    const parts = [["Tréninky", trOf ? trN / trOf : null, 40, trN + "/" + trOf], ["Návyky", hOf ? hN / hOf : null, 30, Math.round(hOf ? hN / hOf * 100 : 0) + " %"], ["Jídlo", kN / ks.length, 15, kN + "/" + ks.length + " dní"], ["Spánek", slN / ks.length, 15, slN + "/" + ks.length + " do 23:30"]];
+    const parts = [["Tréninky", trOf ? trN / trOf : null, 40, trN + "/" + trOf], ["Návyky", hOf ? hN / hOf : null, 30, Math.round(hOf ? hN / hOf * 100 : 0) + " %"], ["Jídlo", kN / ks.length, 15, kN + "/" + ks.length + " dní"], ["Spánek", slN / ks.length, 15, slN + "/" + ks.length + " nocí"]];
     const score = Math.round(ks.reduce((a, k) => a + dayMeters(k), 0) / ks.length);
     return { score, parts, days: ks.length, trN, trOf, done: mon < mondayOf(tk) };
   }
@@ -2023,8 +2023,9 @@
     weeklyFor(k).forEach(h => { const n = weeklyCount(h, k); if (n < h.perWeek || (d.habits || {})[h.k]) out.push({ done: !!(d.habits || {})[h.k], t: h.t, s: n + "/" + h.perWeek + " tento týden" }); });
     const wg = (s.weekGoals || {})[mondayOf(k)];
     if (wg) { const gp = goalProgress(wg, mondayOf(k)); out.unshift({ done: gp ? gp.n >= gp.of : null, t: "Cíl týdne: " + goalText(wg), s: gp ? gp.n + "/" + gp.of + " splněno" : "tvůj cíl na tento týden" }); }
-    const lb = bedMin(d.bed);
-    out.push({ done: null, t: "Do postele do 23:30", s: lb != null && lb > SLEEP_WIN[1] ? "Včera jsi usnul v " + fmtMin(lb) + ". Mobil pryč v 21:00." : "Mobil pryč v 21:00." });
+    const lb = bedMin(d.bed), bp = bedPlan(addDays(k, 1));
+    if (bp != null) out.push({ done: null, t: "Do postele do " + fmtMin(bp), s: "Budík " + wakeOn(addDays(k, 1)) + " → " + fmtH0(state.settings.sleepTarget || 7) + " h spánku. Mobil pryč v " + fmtMin(bp - 60) + "." + (lb != null && lb > sleepLimit(k) ? " Včera jsi usnul v " + fmtMin(lb) + "." : "") });
+    else out.push({ done: null, t: "Do postele do 23:30", s: lb != null && lb > SLEEP_WIN[1] ? "Včera jsi usnul v " + fmtMin(lb) + ". Mobil pryč v 21:00." : "Mobil pryč v 21:00." });
     return out;
   }
   function sickPlan(k) {
@@ -2059,6 +2060,10 @@
     if (d1.kcal != null && d2.kcal != null && d1.kcal < s.kcalTarget && d2.kcal < s.kcalTarget) probs.push({ id: "kcal", lvl: "bad", t: "2 dny pod cílem kalorií", s: "Bez jídla objem nebude. Dnes dotáhni " + nf0.format(s.kcalTarget) + " kcal." });
     else if (pt && d1.protein != null && d2.protein != null && d1.protein < pt && d2.protein < pt) probs.push({ id: "prot", lvl: "bad", t: "2 dny málo bílkovin", s: "Cíl je " + pt + " g. Přidej tvaroh, maso nebo shake." });
     let late = 0; for (let i = 0; i < 7; i++) { const b = bedMin((state.days[addDays(k, -i)] || {}).bed); if (b != null && b > SLEEP_WIN[1]) late++; }
+    const shortN = k2 => { const d2 = state.days[k2] || {}, h2 = sleepHours(d2.bed, d2.wake); return h2 != null && h2 < sleepMinH() - 0.01; };
+    if (shortN(k) && shortN(addDays(k, -1))) { const bp2 = bedPlan(addDays(k, 1)); probs.push({ id: "short-" + k, lvl: "warn", t: "2 noci pod " + fmtH0(sleepMinH()) + " h", s: "Dnes do postele do " + (bp2 != null ? fmtMin(bp2) + ", budík máš na " + wakeOn(addDays(k, 1)) : "23:00") + ". Spánek je trénink." }); }
+    let goodN = 0; for (let i = 0; i < 30 && sleepSt(addDays(k, -i)) === "done"; i++) goodN++;
+    if (goodN >= 5) good.push({ id: "sleepstreak-" + k, lvl: "good", t: goodN + " nocí v řadě dobrý spánek", s: "Večerka drží. Tohle dělá formu." });
     if (late >= 3) probs.push({ id: "late", lvl: "warn", t: late + "× usnul po 23:30 za týden", s: "Svaly rostou ve spánku. Dnes mobil pryč v 21:00." });
     const stuck = Object.keys(LIFTS).filter(id => liftStalled(liftHistory(id, addDays(k, 1))));
     if (stuck.length) probs.push({ id: "stall", lvl: "warn", t: LIFTS[stuck[0]] + " stojí 3 tréninky" + (stuck.length > 1 ? " (a " + (stuck.length - 1) + " další)" : ""), s: "Příště přidej 1 opakování nebo 2,5 kg." });
@@ -2304,6 +2309,76 @@
 
   // ---------- spánek: průměr + stabilita ----------
   const bedMin = t => { if (!t) return null; const [h, m] = t.split(":").map(Number); const v = h * 60 + m; return v < 12 * 60 ? v + 1440 : v; };
+  // ---------- budík a večerka: settings.sleepPlan = {wake, wakeWe, calIds} (budík zvoní v Hodinách, appka počítá večerku a hlídá spánek) ----------
+  const SLEEP_FALL = 15; // minut na usnutí
+  const sleepPlan = () => { const p = state.settings.sleepPlan; return p && p.wake ? p : null; };
+  const weekendKey = k => { const g = parseKey(k).getDay(); return g === 0 || g === 6; };
+  const wakeOn = k => { const p = sleepPlan(); if (!p) return null; return weekendKey(k) && p.wakeWe ? p.wakeWe : p.wake; };
+  const tMin = t => { const [h, m] = t.split(":").map(Number); return h * 60 + m; };
+  // večerka pro noc PŘED dnem k (v měřítku bedMin: večer ~1400, po půlnoci > 1440)
+  function bedPlan(k) { const w = wakeOn(k); if (!w) return null; return 1440 + tMin(w) - Math.round((state.settings.sleepTarget || 7) * 60) - SLEEP_FALL; }
+  const sleepMinH = () => Math.max(5, (state.settings.sleepTarget || 7) - 0.5);
+  const sleepLimit = k => { const bp = bedPlan(k); return bp != null ? Math.max(SLEEP_WIN[1], bp + 15) : SLEEP_WIN[1]; };
+  // spánek dne k: done = usnul včas a spal aspoň (cíl − 0,5 h); open = chybí čas vstávání; fail = pozdě nebo krátce
+  function sleepSt(k) {
+    const d = state.days[k] || {}, b = bedMin(d.bed), h = sleepHours(d.bed, d.wake);
+    if (b == null) return "open";
+    if (b > sleepLimit(k)) return "fail";
+    if (h == null) return "open";
+    return h >= sleepMinH() - 0.01 ? "done" : "fail";
+  }
+  const fmtH0 = h => nf1.format(h).replace(/,0$/, "");
+  function renderSleepPlan() {
+    const p = state.settings.sleepPlan || {};
+    $("spWake").value = p.wake || ""; $("spWakeWe").value = p.wakeWe || "";
+    const has = !!sleepPlan(), ids = p.calIds || [];
+    $("spInfo").innerHTML = has ? sleepPlanText() : "Zadej, kdy vstáváš, a appka spočítá večerku.";
+    $("spCal").hidden = !has || !GCAL_ID; $("spCal").textContent = ids.length ? "Aktualizovat v Google Kalendáři" : "Připomínat večerku v Google Kalendáři";
+    $("spCalOff").hidden = !ids.length;
+    $("spCalState").textContent = ids.length ? (p.calStale ? "Změnil jsi časy, klepni na Aktualizovat." : "Večerka je v Kalendáři, upozornění 30 min předem.") : "";
+  }
+  function sleepPlanText() {
+    const p = sleepPlan(), h = state.settings.sleepTarget || 7, wd = 1440 + tMin(p.wake) - h * 60 - SLEEP_FALL;
+    let t = `Večerka <b>${fmtMin(wd)}</b> před pracovním dnem (budík ${p.wake})`;
+    if (p.wakeWe && p.wakeWe !== p.wake) t += `, <b>${fmtMin(1440 + tMin(p.wakeWe) - h * 60 - SLEEP_FALL)}</b> před víkendem (budík ${p.wakeWe})`;
+    return t + `. Počítám ${fmtH0(h)} h spánku + ${SLEEP_FALL} min na usnutí. Do kruhu se spánek počítá od ${fmtH0(sleepMinH())} h.`;
+  }
+  // opakované události „Večerka“ v hlavním kalendáři: skupiny podle dne vstávání
+  function sleepEvents() {
+    const p = sleepPlan(), h = state.settings.sleepTarget || 7, tz = (Intl.DateTimeFormat().resolvedOptions().timeZone) || "Europe/Prague";
+    const BY = ["SU", "MO", "TU", "WE", "TH", "FR", "SA"], groups = p.wakeWe && p.wakeWe !== p.wake ? [[p.wake, [1, 2, 3, 4, 5]], [p.wakeWe, [6, 0]]] : [[p.wake, [0, 1, 2, 3, 4, 5, 6]]];
+    return groups.map(([w, wdays]) => {
+      const bp = 1440 + tMin(w) - h * 60 - SLEEP_FALL, prev = bp < 1440; // večer před dnem vstávání
+      const days = wdays.map(g => prev ? (g + 6) % 7 : g);
+      const nowM = new Date().getHours() * 60 + new Date().getMinutes(), past = k2 => k2 === todayKey() && bp % 1440 <= nowM;
+      let k = todayKey(); for (let i = 0; i < 8 && (!days.includes(parseKey(k).getDay()) || past(k)); i++) k = addDays(k, 1);
+      const st = fmtMin(bp), en = fmtMin(bp + 15);
+      return { summary: "Večerka 💤 (budík " + w + ")", description: "Do postele, mobil pryč. Budík " + w + " → " + fmtH0(h) + " h spánku.\n\n– z appky Ty vs. Ty",
+        start: { dateTime: k + "T" + st + ":00", timeZone: tz }, end: { dateTime: (en < st ? addDays(k, 1) : k) + "T" + en + ":00", timeZone: tz },
+        recurrence: ["RRULE:FREQ=WEEKLY;BYDAY=" + days.map(g => BY[g]).join(",")], reminders: { useDefault: false, overrides: [{ method: "popup", minutes: 30 }, { method: "popup", minutes: 0 }] },
+        extendedProperties: { private: { tvt: "sleep" } } };
+    });
+  }
+  async function sleepCalPush(on) {
+    const tp = gcalToken(true); tp.catch(() => {});
+    try {
+      await tp;
+      for (const id of (state.settings.sleepPlan || {}).calIds || []) await gapi("DELETE", "/" + encodeURIComponent(id));
+      const ids = [];
+      if (on) for (const ev of sleepEvents()) { const r = await gapi("POST", "", ev); calCacheDel(r.id); ids.push(r.id); }
+      saveSettingsPatch({ sleepPlan: { ...state.settings.sleepPlan, calIds: ids, calStale: false } }, on ? "Večerka je v Google Kalendáři ✓" : "Večerka z Kalendáře odebrána");
+    } catch (e) { showSave(/popup|access_denied|closed/.test(String(e && e.message)) ? "Přihlášení ke Google zrušené" : "Kalendář teď nešel upravit, zkus to znovu"); }
+  }
+  function bindSleepPlan() {
+    $("spSave").onclick = () => {
+      const wake = $("spWake").value || null, wakeWe = $("spWakeWe").value || null, old = state.settings.sleepPlan || {};
+      const changed = wake !== (old.wake || null) || wakeWe !== (old.wakeWe || null);
+      saveSettingsPatch({ sleepPlan: { ...old, wake, wakeWe, calStale: !!(old.calIds || []).length && (changed || !!old.calStale) } }, wake ? "Budík uložen ✓" : "Budík vypnutý");
+      if (changed && (old.calIds || []).length && gcal.tok && gcal.exp > Date.now() + 60000) sleepCalPush(!!wake);
+    };
+    $("spCal").onclick = () => sleepCalPush(true);
+    $("spCalOff").onclick = () => sleepCalPush(false);
+  }
   const fmtMin = v => { v = ((Math.round(v) % 1440) + 1440) % 1440; return String(Math.floor(v / 60)).padStart(2, "0") + ":" + String(v % 60).padStart(2, "0"); };
   function sleepStats(endK) {
     const hs = [], beds = [];
@@ -2581,6 +2656,7 @@ Na konec přidej tabulku mých posledních 10 běhů: datum, typ, km, čas, prů
     renderRunProfile();
     renderPauseSettings();
     renderGoalSettings();
+    renderSleepPlan();
     if ($("histCard").open) renderHistory();
     $("s-startW").value = s.startWeight ?? ""; $("s-startD").value = s.startDate ?? "";
     $("s-targetW").value = s.targetWeight ?? ""; $("s-kcal").value = s.kcalTarget ?? "";
@@ -3439,7 +3515,7 @@ Na konec přidej tabulku mých posledních 10 běhů: datum, typ, km, čas, prů
       const b = e.target.closest("[data-sug]"); if (b) { saveWeekGoal(state.rvSug[Number(b.dataset.sug)]); return; }
       if (e.target.closest("#rvSave")) { const t = $("rvText").value.trim(); if (!t) { $("rvText").focus(); return; } saveWeekGoal({ type: "text", t: t.slice(0, 80) }); }
     });
-    bindToday(); bindLifts(); bindWeekBox(); bindFood(); bindSettings(); bindRunProfile(); bindRunCoach(); bindMorningRun(); bindPlan(); bindPause(); bindGoals(); bindFolds(); bindBackup(); bindRpe();
+    bindToday(); bindLifts(); bindWeekBox(); bindFood(); bindSettings(); bindRunProfile(); bindRunCoach(); bindMorningRun(); bindPlan(); bindPause(); bindGoals(); bindSleepPlan(); bindFolds(); bindBackup(); bindRpe();
     $("openPlan").onclick = () => openPlan("today"); $("openPlan2").onclick = () => openPlan("settings"); bindAuth(); bindNotes(); bindTasks(); bindCal(); bindClimb();
     $("mapPrev").onclick = () => { state.mapYear = (state.mapYear || Number(todayKey().slice(0, 4))) - 1; renderYearMap(); };
     $("mapNext").onclick = () => { state.mapYear = (state.mapYear || Number(todayKey().slice(0, 4))) + 1; renderYearMap(); };

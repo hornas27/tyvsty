@@ -40,13 +40,13 @@
     { k: "zapis", s: "Zápis do sešitu", t: "Zápis do sešitu: pocity, práce, sport + časy na zítřek" },
     { k: "budik", s: "1 budík", t: "Vstal jsem na 1 budík", since: "2026-11-10" },
     { k: "kreatin", s: "Kreatin", t: "Kreatin 10–15 g", since: "2026-11-13" },
-    { k: "rannibeh", s: "Ranní běh", t: "Ranní běh 3–5 km", perWeek: 3, since: "2026-11-16" },
+    { k: "rannibeh", s: "Ranní běh", t: "Ranní běh 3–5 km", perWeek: 3, since: "2026-11-16", until: "2026-12-06" }, // zrušený od 7. 12. (historie zůstává)
     { k: "noporn", s: "Bez porna", t: "Nekoukat na porno", since: "2026-11-20" }
   ];
   // vlastní návyky jsou jen v settings.customHabits (soukromě ve Firestore, ne v kódu – repo je veřejné)
   const habitDefs = () => HABITS.concat((state.settings.customHabits || []).map(h => ({ ...h, s: h.t.length > 20 ? h.t.slice(0, 19) + "…" : h.t, custom: true })));
-  const habitsFor = k => habitDefs().filter(h => !h.perWeek && (!h.since || k >= h.since)); // denní návyky (skóre, série, mapa)
-  const weeklyFor = k => habitDefs().filter(h => h.perWeek && (!h.since || k >= h.since)); // X× týdně
+  const habitsFor = k => habitDefs().filter(h => !h.perWeek && (!h.since || k >= h.since) && (!h.until || k <= h.until)); // denní návyky (skóre, série, mapa)
+  const weeklyFor = k => habitDefs().filter(h => h.perWeek && (!h.since || k >= h.since) && (!h.until || k <= h.until)); // X× týdně
   const weeklyCount = (h, k) => { const mon = mondayOf(k); let n = 0; for (let i = 0; i < 7; i++) if (((state.days[addDays(mon, i)] || {}).habits || {})[h.k]) n++; return n; };
   // trénink dne: podle dne v týdnu, nebo prohozený s jiným dnem téhož týdne (day.plan = číslo dne, jehož trénink se dělá)
   const planKey = k => { const p = (state.days[k] || {}).plan; return p != null && PLAN[p] ? Number(p) : parseKey(k).getDay(); };
@@ -2436,7 +2436,7 @@
   // ---------- návyky: tabulka týdne (návyk × den) ----------
   function habitTable(mon) {
     const tk = todayKey(), days = [0, 1, 2, 3, 4, 5, 6].map(i => addDays(mon, i));
-    const hs = habitDefs().filter(h => !h.since || h.since <= days[6]);
+    const hs = habitDefs().filter(h => (!h.since || h.since <= days[6]) && (!h.until || h.until >= days[0]));
     const rows = hs.map(h => {
       let n = 0, of = 0;
       if (h.perWeek) {

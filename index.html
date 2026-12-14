@@ -1206,7 +1206,7 @@ details.setsec[open]>summary{margin-bottom:12px}
 
     <!-- OVERVIEW -->
     <section id="v-overview" hidden>
-      <button type="button" class="rvopen" id="openReview"><span><b>Týdenní kontrola</b><small>jak šel týden, mise, souboj a 3 věci na další</small></span><span aria-hidden="true">›</span></button>
+      <button type="button" class="rvopen" id="openReview"><span><b>Týdenní kontrola</b><small>jak šel týden, souboj a 3 věci na další</small></span><span aria-hidden="true">›</span></button>
       <div class="ov">
         <!-- CÍLE S TERMÍNEM -->
         <div class="card span2 goalcard" id="goalOv">
@@ -1388,16 +1388,12 @@ details.setsec[open]>summary{margin-bottom:12px}
         <div class="coachout" id="tcWeekOut" hidden></div></div>
       </div>
       <div class="card" id="rvHad" hidden></div>
-      <div class="card">
-        <p class="rvstep">2 · Můj směr a mise</p>
-        <div id="rvAreas"></div>
-      </div>
       <div class="card" id="rvDuelCard" hidden>
-        <p class="rvstep">3 · <span id="rvDuelT">Souboj</span></p>
+        <p class="rvstep">2 · <span id="rvDuelT">Souboj</span></p>
         <div id="rvDuel"></div>
       </div>
       <div class="card">
-        <p class="rvstep">4 · 3 věci na týden <span id="rvGoalWk"></span></p>
+        <p class="rvstep">3 · 3 věci na týden <span id="rvGoalWk"></span></p>
         <div id="rvGoal"></div>
       </div>
       <button type="button" class="btn ghost" id="rvBack">Zpět na Přehled</button>
@@ -1510,7 +1506,6 @@ details.setsec[open]>summary{margin-bottom:12px}
         <div class="hint" style="margin:0 0 12px">Mise = velký cíl do určitého dne: váha, cvik, půlmaraton nebo cokoli jiného. Cesta je rozdělená na 4 levely a appka je odemyká sama podle tvých čísel.</div>
         <ul class="chlist" id="gsList"></ul>
         <div class="seg" id="gsType" role="group" aria-label="Typ cíle"><button type="button" data-t="weight" aria-pressed="true">Váha</button><button type="button" data-t="lift" aria-pressed="false">Cvik</button><button type="button" data-t="hm" aria-pressed="false">Půlmaraton</button><button type="button" data-t="custom" aria-pressed="false">Vlastní</button></div>
-        <div class="field" id="gsAreaWrap" hidden style="margin-top:10px"><label for="gsArea">Oblast života</label><select id="gsArea"></select></div>
         <div id="gsCustWrap" hidden style="margin-top:10px"><div class="field"><label for="gsName">Co je cíl</label><input id="gsName" type="text" maxlength="60" placeholder="třeba Přečíst knihy"></div>
           <p class="hint" style="margin:6px 0 0">S číslem appka počítá tempo a stav zapisuješ na Dnes. Bez čísla je to splněno / nesplněno.</p></div>
         <div class="field" id="gsExWrap" hidden style="margin-top:10px"><label for="gsEx">Cvik</label><select id="gsEx"></select></div>
@@ -1621,7 +1616,7 @@ details.setsec[open]>summary{margin-bottom:12px}
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-<script src="app.js?v=54"></script>
+<script src="app.js?v=55"></script>
 <script type="module" src="ai.js?v=25"></script>
 </body>
 </html>

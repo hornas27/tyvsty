@@ -606,8 +606,7 @@
     }
     if (gi.st === "done" && !gi.yesno) lines.push(w ? "Drž to. Cíl je udržet průměr." : "Máš to. Nastav si další misi.");
     if (gi.st === "miss") lines.push("Termín byl " + fmtDay(g.to) + ". Posuň ho v Nastavení nebo dej nový.");
-    const ar = areaOf(g);
-    return `<div class="goal"><div class="gtop"><b>${esc(goalName(g))}<small> do ${fmtDay(g.to)}${ar ? " · " + esc(ar.name) : ""}</small></b><span class="status ${c}">${t}</span></div>
+    return `<div class="goal"><div class="gtop"><b>${esc(goalName(g))}<small> do ${fmtDay(g.to)}</small></b><span class="status ${c}">${t}</span></div>
       <div class="gtrack">${gi.yesno ? "" : [1, 2, 3].map(i => `<s style="left:${i * 25}%"></s>`).join("")}<i style="width:${Math.max(gi.pct * 100, 2).toFixed(1)}%"></i>${gi.st === "done" || gi.yesno ? "" : `<em style="left:${(gi.expPct * 100).toFixed(1)}%" title="kde bys měl být dnes"></em>`}</div>
       ${lvHtml(g, gi)}${lines.map(x => `<p class="gsub">${x}</p>`).join("")}</div>`;
   }
@@ -638,7 +637,6 @@
     $("gsExWrap").hidden = type !== "lift"; $("gsRepsWrap").hidden = type !== "lift"; $("gsCustWrap").hidden = type !== "custom"; $("gsStartWrap").hidden = type !== "custom" || !!state.gsEdit; $("gsUnitWrap").hidden = type !== "custom";
     $("gsTargetL").textContent = type === "custom" ? "Cílové číslo (nepovinné)" : type === "hm" ? "Cílový čas" : "Cíl"; $("gsTargetU").hidden = type === "custom" || type === "hm";
     $("gsTarget").type = type === "hm" ? "text" : "number"; $("gsTarget").placeholder = type === "hm" ? "1:40:00" : "";
-    const ar = areas(), av = $("gsArea").value; $("gsArea").innerHTML = `<option value="">Bez oblasti</option>` + ar.map(a => `<option value="${esc(a.id)}">${esc(a.name)}</option>`).join(""); $("gsArea").value = ar.some(a => a.id === av) ? av : ""; $("gsAreaWrap").hidden = !ar.length;
     if (!$("gsEx").options.length) $("gsEx").innerHTML = Object.keys(LIFTS).sort((a, b) => (MAIN_LIFTS.includes(b) - MAIN_LIFTS.includes(a)) || LIFTS[a].localeCompare(LIFTS[b], "cs")).map(id => `<option value="${esc(id)}">${esc(LIFTS[id])}</option>`).join("");
     if (!$("gsFrom").value) $("gsFrom").value = todayKey();
     $("gsSave").textContent = state.gsEdit ? "Uložit změny" : "Přidat cíl"; $("gsCancel").hidden = !state.gsEdit;
@@ -657,7 +655,7 @@
       if (type === "lift" && (!reps || reps < 1 || reps > 30)) { $("gsMsg").textContent = "Vyplň opakování (1–30)."; return; }
       if (!to || to <= from) { $("gsMsg").textContent = "Termín musí být po začátku."; return; }
       const old = goalsAll().find(g => g.id === state.gsEdit);
-      const g = { id: old ? old.id : "g" + Date.now().toString(36), type, target: target && target > 0 ? target : null, ex, reps, from, to, start: null, area: $("gsArea").value || null, lv: old && old.type === type ? old.lv ?? null : null, lvAt: old ? old.lvAt || null : null };
+      const g = { id: old ? old.id : "g" + Date.now().toString(36), type, target: target && target > 0 ? target : null, ex, reps, from, to, start: null, lv: old && old.type === type ? old.lv ?? null : null, lvAt: old ? old.lvAt || null : null };
       if (type === "custom") { Object.assign(g, { name, unit, cur: old && old.type === "custom" ? old.cur ?? null : null, curAt: old ? old.curAt || null : null, done: old ? !!old.done : false, doneAt: old ? old.doneAt || null : null }); g.start = old && old.type === "custom" ? old.start ?? 0 : num($("gsStart").value) ?? 0; if (g.cur == null) g.cur = g.start; }
       else g.start = old && old.type === type && old.ex === ex && old.from === from && old.start != null ? old.start : goalNowVal(g, from) ?? goalNowVal(g, todayKey());
       const list = goalsAll().filter(x => x.id !== g.id).concat(g);
@@ -665,7 +663,7 @@
     };
     $("goalSet").addEventListener("click", e => {
       const ed = e.target.closest("[data-gsed]");
-      if (ed) { const g = goalsAll().find(x => x.id === ed.dataset.gsed); if (!g) return; state.gsEdit = g.id; state.gsType = g.type; renderGoalSettings(); if (g.ex) $("gsEx").value = g.ex; $("gsTarget").value = g.type === "hm" ? fmtRace(g.target) : g.target ?? ""; $("gsArea").value = g.area || ""; $("gsName").value = g.name || ""; $("gsUnit").value = g.unit || ""; $("gsStart").value = g.start ?? ""; $("gsReps").value = g.reps || ""; $("gsFrom").value = g.from; $("gsTo").value = g.to; $("gsMsg").textContent = ""; return; }
+      if (ed) { const g = goalsAll().find(x => x.id === ed.dataset.gsed); if (!g) return; state.gsEdit = g.id; state.gsType = g.type; renderGoalSettings(); if (g.ex) $("gsEx").value = g.ex; $("gsTarget").value = g.type === "hm" ? fmtRace(g.target) : g.target ?? ""; $("gsName").value = g.name || ""; $("gsUnit").value = g.unit || ""; $("gsStart").value = g.start ?? ""; $("gsReps").value = g.reps || ""; $("gsFrom").value = g.from; $("gsTo").value = g.to; $("gsMsg").textContent = ""; return; }
       const dl = e.target.closest("[data-gsdel]"); if (!dl) return;
       if (state.gsArm !== dl.dataset.gsdel) { state.gsArm = dl.dataset.gsdel; renderGoalSettings(); return; }
       state.gsArm = null; if (state.gsEdit === dl.dataset.gsdel) reset(); saveSettingsPatch({ goals: goalsAll().filter(g => g.id !== dl.dataset.gsdel) }, "Mise smazána");
@@ -675,7 +673,7 @@
       const dn = e.target.closest("[data-gdone]"); if (dn) { upd(dn.dataset.gdone, g => ({ done: !g.done, doneAt: g.done ? null : todayKey() }), "Uloženo ✓"); return; }
       const cu = e.target.closest("[data-gcur]"); if (cu) { const inp = cu.parentElement.querySelector("[data-gcin]"), v = num(inp && inp.value); if (v == null) return; upd(cu.dataset.gcur, () => ({ cur: v, curAt: todayKey() }), "Stav zapsán ✓"); return; }
       const b = e.target.closest("[data-gkcal]"); if (!b) return; const v = Number(b.dataset.gkcal); saveSettingsPatch({ kcalTarget: v, kcalChangedAt: todayKey() }, "Cíl kalorií: " + nf0.format(v) + " kcal ✓"); };
-    $("goalCard").addEventListener("click", kcalBtn); $("goalOv").addEventListener("click", kcalBtn); $("rvAreas").addEventListener("click", kcalBtn);
+    $("goalCard").addEventListener("click", kcalBtn); $("goalOv").addEventListener("click", kcalBtn);
     $("goalCard").addEventListener("click", e => { const b = e.target.closest("[data-wgdone]"); if (b) wgToggle(mondayOf(todayKey()), Number(b.dataset.wgdone)); });
     $("goalOvSet").onclick = () => { show("settings"); const d = $("goalSet"); d.open = true; renderGoalSettings(); setTimeout(() => d.scrollIntoView({ block: "start", behavior: "smooth" }), 50); };
   }
@@ -1017,8 +1015,7 @@
       pripravenost_dnes: A.ready ? A.ready.score + "/100 – " + A.ready.why : null,
       disciplina: { tento_tyden: A.disc ? A.disc.score : null, minuly_tyden: A.discPrev ? A.discPrev.score : null, dny_v_rade_80_plus: A.streak.cur },
       faze_pripravy: A.phase ? { faze: A.phase.name, do_zavodu_dni: A.phase.days, cil_faze: A.phase.goal, gym: A.phase.gym, kvalitnich_behu_tydne_max: A.phase.q || 1 } : null,
-      oblasti_zivota: areas().map(a => ({ oblast: a.name, za_rok_chce: a.year || null })),
-      mise: A.goals.map(({ g, gi }) => ({ mise: goalName(g), oblast: areaOf(g) ? areaOf(g).name : null, do: g.to, stav: GST[gi.st][1], level: gi.yesno || gi.start == null ? null : gi.lvl + "/" + LV_N, dalsi_level: gi.yesno || gi.start == null || gi.lvl >= LV_N ? null : fmtLv(g, gi.lvVal(gi.lvl + 1)), potreba_za_tyden: gi.need != null ? r1(gi.need) : null })),
+      mise: A.goals.map(({ g, gi }) => ({ mise: goalName(g), do: g.to, stav: GST[gi.st][1], level: gi.yesno || gi.start == null ? null : gi.lvl + "/" + LV_N, dalsi_level: gi.yesno || gi.start == null || gi.lvl >= LV_N ? null : fmtLv(g, gi.lvVal(gi.lvl + 1)), potreba_za_tyden: gi.need != null ? r1(gi.need) : null })),
       tri_veci_tento_tyden: wgList(mondayOf(k)).map(g => { const w = wgState(g, mondayOf(k)); return goalText(g) + (w.txt ? " (" + w.txt + ")" : w.done ? " (hotovo)" : ""); }),
       souboj_mesice: (du => du ? { mesic: du.name, skore: du.w + ":" + du.l, polozky: du.rows.map(r => r.n + " " + nfd(r.now) + " vs " + nfd(du.last ? r.tot : r.same)) } : null)(duel(k)),
       pauza: A.pause ? PAUSE_NAME[A.pause.type] + " od " + A.pause.from : null,
@@ -2466,9 +2463,7 @@
   }
 
 
-  // ================= SYSTÉM: oblasti života, 3 věci na týden, souboj měsíce =================
-  const areas = () => (state.settings.areas || []).filter(a => a && a.name).slice(0, 4);
-  const areaOf = g => g && g.area ? areas().find(a => a.id === g.area) || null : null;
+  // ================= SYSTÉM: 3 věci na týden, souboj měsíce =================
   // 3 věci na týden: settings.weekGoals[pondělí] = [{type: habit|kcal|bed|text, k, n, t, done}] (staré = 1 objekt)
   const wgList = mon => { const g = (state.settings.weekGoals || {})[mon]; return !g ? [] : (Array.isArray(g) ? g : [g]).filter(Boolean).slice(0, 3); };
   function wgState(g, mon) {
@@ -2532,31 +2527,7 @@
     const nx = all.slice(all.indexOf(id) + 1).concat(all).find(x => !cur.includes(x)); if (!nx) return;
     saveSettingsPatch({ duels: { ...(state.settings.duels || {}), [ym]: cur.map(x => x === id ? nx : x) } });
   }
-  // oblasti života (Můj směr) – upravují se v týdenní kontrole
-  function renderAreas() {
-    const ar = areas(), tk = todayKey(), live = goalLive(tk);
-    const box = $("rvAreas"); if (box.contains(document.activeElement) && document.activeElement.tagName === "INPUT") return;
-    if (state.arEdit || !ar.length) {
-      const rows = ar.concat(ar.length < 4 ? [{ id: "", name: "", year: "" }] : []);
-      box.innerHTML = `<p class="hint" style="margin:0 0 8px">3–4 oblasti života a ke každé jedna věta: kde chceš být za rok.</p>` + rows.map((a, i) => `<div class="arrow" data-ar="${esc(a.id)}"><input type="text" maxlength="30" placeholder="${["Tělo", "Byznys", "YouTube", "Hlava"][i] || "Oblast"}" value="${esc(a.name)}" data-an><input type="text" maxlength="120" placeholder="Za rok chci…" value="${esc(a.year || "")}" data-ay></div>`).join("") +
-        `<div class="row" style="margin-top:8px"><button type="button" class="btn sm" id="arSave">Uložit směr</button>${ar.length ? `<button type="button" class="btn ghost sm" id="arCancel">Zrušit</button>` : ""}</div>`;
-      return;
-    }
-    const free = live.filter(g => !areaOf(g));
-    box.innerHTML = ar.map(a => { const gs = live.filter(g => g.area === a.id);
-      return `<div class="area"><p class="aname"><b>${esc(a.name)}</b>${a.year ? `<small>${esc(a.year)}</small>` : ""}</p>${gs.length ? gs.map(g => goalRow(g, tk, true)).join("") : `<p class="hint" style="margin:4px 0 0">Zatím bez mise.</p>`}</div>`; }).join("") +
-      (free.length ? `<div class="area"><p class="aname"><b>Další mise</b></p>${free.map(g => goalRow(g, tk, true)).join("")}</div>` : "") +
-      `<div class="row" style="margin-top:8px"><button type="button" class="btn ghost sm" id="arEdit">Upravit oblasti</button><button type="button" class="btn ghost sm" id="arMise">Přidat misi</button></div>`;
-  }
-  function saveAreas() {
-    const old = areas(), list = [];
-    document.querySelectorAll("#rvAreas .arrow").forEach(r => { const name = r.querySelector("[data-an]").value.trim(), year = r.querySelector("[data-ay]").value.trim(); if (!name) return; list.push({ id: r.dataset.ar || "a" + Date.now().toString(36) + list.length, name: name.slice(0, 30), year: year.slice(0, 120) }); });
-    const ids = new Set(list.map(a => a.id)), goals = goalsAll().map(g => g.area && !ids.has(g.area) ? { ...g, area: null } : g);
-    state.arEdit = false; document.activeElement && document.activeElement.blur && document.activeElement.blur();
-    saveSettingsPatch({ areas: list.slice(0, 4), goals }, old.length ? "Směr upraven ✓" : "Směr uložen ✓");
-  }
-
-  // ---------- TÝDENNÍ KONTROLA (dřív Bilance): jak šel týden + trenér + mise + souboj + 3 věci na týden ----------
+  // ---------- TÝDENNÍ KONTROLA (dřív Bilance): jak šel týden + trenér + souboj + 3 věci na týden ----------
   const reviewWeekDefault = () => { const tk = todayKey(), wd = parseKey(tk).getDay(); return wd === 1 || wd === 2 ? addDays(mondayOf(tk), -7) : mondayOf(tk); };
   function goalText(g) {
     if (!g) return "";
@@ -2644,7 +2615,6 @@
     $("rvHad").hidden = !had.length;
     $("rvHad").innerHTML = had.length ? `<div class="th"><p class="q">3 věci tohoto týdne</p><span class="status ${hn === had.length ? "good" : cur ? "none" : hn ? "warn" : "bad"}">${hn}/${had.length}</span></div>${wkHtml(mon, cur)}` : "";
     renderCoachWeek(mon);
-    renderAreas();
     const du = duel(tk); $("rvDuelCard").hidden = !du; if (du) { $("rvDuelT").textContent = "Souboj měsíce · " + du.name; $("rvDuel").innerHTML = duelHtml(du, true); }
     // 3 věci na další týden (v týdnu po pondělí na tento)
     const target = cur && parseKey(tk).getDay() !== 0 ? mon : next, tg = wgList(target), sug = goalSuggestions(st).filter(g => !tg.some(x => goalText(x) === goalText(g)));
@@ -3890,12 +3860,6 @@ Na konec přidej tabulku mých posledních 10 běhů: datum, typ, km, čas, prů
     $("rvGoal").addEventListener("keydown", e => { if (e.key === "Enter" && e.target.id === "rvText") { e.preventDefault(); $("rvSave").click(); } });
     $("rvHad").addEventListener("click", e => { const b = e.target.closest("[data-wgdone]"); if (b) wgToggle(state.rvWeek || reviewWeekDefault(), Number(b.dataset.wgdone)); });
     $("rvDuel").addEventListener("click", e => { const b = e.target.closest("[data-dswap]"); if (b) duelSwap(b.dataset.dswap); });
-    $("rvAreas").addEventListener("click", e => {
-      if (e.target.closest("#arSave")) saveAreas();
-      else if (e.target.closest("#arCancel")) { state.arEdit = false; renderAreas(); }
-      else if (e.target.closest("#arEdit")) { state.arEdit = true; renderAreas(); }
-      else if (e.target.closest("#arMise")) { show("settings"); const d = $("goalSet"); d.open = true; renderGoalSettings(); setTimeout(() => d.scrollIntoView({ block: "start", behavior: "smooth" }), 50); }
-    });
     bindToday(); bindLifts(); bindWeekBox(); bindFood(); bindSettings(); bindRunProfile(); bindRunCoach(); bindMorningRun(); bindPlan(); bindPause(); bindGoals(); bindSleepPlan(); bindFolds(); bindBackup(); bindRpe(); bindCoachView();
     $("openPlan").onclick = () => openPlan("today"); $("openPlan2").onclick = () => openPlan("settings"); bindAuth(); bindNotes(); bindTasks(); bindCal(); bindClimb();
     $("mapPrev").onclick = () => { state.mapYear = (state.mapYear || Number(todayKey().slice(0, 4))) - 1; renderYearMap(); };

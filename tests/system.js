@@ -30,13 +30,7 @@ const { chromium } = require('playwright'); const SP = process.env.OUT;
   await p.locator('#goalCard').screenshot({ path: SP + '/sy1_today.png' });
   // týdenní kontrola z banneru
   await p.click('#tabs [data-view="overview"]'); await p.waitForTimeout(300); await p.click('#openReview'); await p.waitForTimeout(500);
-  const rv1 = await p.evaluate(() => ({ had: document.getElementById('rvHad').innerText, duel: document.getElementById('rvDuel').innerText, areas: document.getElementById('rvAreas').innerText, goal: document.getElementById('rvGoal').innerText }));
-  // oblasti
-  const ins = await p.$$('#rvAreas .arrow input');
-  await ins[0].fill('Tělo'); await ins[1].fill('90 kg a půlmaraton pod 1:40'); await p.click('#arSave'); await p.waitForTimeout(400);
-  await p.click('#arEdit'); await p.waitForTimeout(200);
-  const ins2 = await p.$$('#rvAreas .arrow input'); await ins2[2].fill('Byznys'); await ins2[3].fill('Stabilní příjem'); await p.click('#arSave'); await p.waitForTimeout(400);
-  const areas = await p.evaluate(() => JSON.parse(localStorage.getItem('tvt-settings')).areas);
+  const rv1 = await p.evaluate(() => ({ had: document.getElementById('rvHad').innerText, duel: document.getElementById('rvDuel').innerText, goal: document.getElementById('rvGoal').innerText }));
   // 3 věci na další týden
   await p.click('#rvGoal [data-sug="0"]'); await p.waitForTimeout(300);
   await p.fill('#rvText', 'Natočit 2 videa'); await p.click('#rvSave'); await p.waitForTimeout(300);
@@ -51,11 +45,12 @@ const { chromium } = require('playwright'); const SP = process.env.OUT;
   await p.click('#tcWeekBtn'); await p.waitForTimeout(700);
   const coachWk = await p.textContent('#tcWeekOut');
   await p.screenshot({ path: SP + '/sy2_review.png', fullPage: true });
-  // mise do oblasti přes Nastavení (půlmaraton)
-  await p.click('#arMise'); await p.waitForTimeout(400);
+  // mise půlmaraton přes Nastavení
+  await p.click('#tabs [data-view="settings"]'); await p.waitForTimeout(300); await p.evaluate(() => { document.getElementById('goalSet').open = true; }); await p.waitForTimeout(150);
   await p.click('#gsType [data-t="hm"]'); await p.waitForTimeout(150);
-  await p.fill('#gsTarget', '1:45:00'); await p.selectOption('#gsArea', { label: 'Tělo' }); await p.fill('#gsTo', '2027-05-01'); await p.click('#gsSave'); await p.waitForTimeout(400);
+  await p.fill('#gsTarget', '1:45:00'); await p.fill('#gsTo', '2027-05-01'); await p.click('#gsSave'); await p.waitForTimeout(400);
   const newHm = await p.evaluate(() => JSON.parse(localStorage.getItem('tvt-settings')).goals.find(g => g.type === 'hm' && g.target === 6300));
+  const noAreas = await p.evaluate(() => !document.getElementById('rvAreas') && !document.getElementById('gsArea'));
   // level up: váha vyskočí → Nový level
   await p.evaluate(() => { const d = JSON.parse(localStorage.getItem('tvt-days')); ['2026-11-09', '2026-11-10', '2026-11-11', '2026-11-12', '2026-11-13', '2026-11-14', '2026-11-15'].forEach(k => { d[k] = { ...(d[k] || { date: k }), weight: 88.4 }; }); localStorage.setItem('tvt-days', JSON.stringify(d)); });
   await p.reload(); await p.waitForTimeout(900);
@@ -63,12 +58,12 @@ const { chromium } = require('playwright'); const SP = process.env.OUT;
   await p.locator('#goalCard').screenshot({ path: SP + '/sy3_levelup.png' });
   await p.click('#tabs [data-view="coach"]'); await p.waitForTimeout(300);
   const st = await p.evaluate(() => JSON.parse(document.getElementById('tcRaw').textContent));
-  const out = { today, lvSaved, wkDone, rv1, areas, g3, g2, before, after, coachWk, newHm, lvUp: { card: lvUp.card.slice(0, 400), lv: lvUp.g.lv, lvAt: lvUp.g.lvAt }, ai: { oblasti: st.oblasti_zivota, mise: st.mise, tri: st.tri_veci_tento_tyden, souboj: st.souboj_mesice }, errs };
+  const out = { today, lvSaved, wkDone, rv1, noAreas, g3, g2, before, after, coachWk, newHm, lvUp: { card: lvUp.card.slice(0, 400), lv: lvUp.g.lv, lvAt: lvUp.g.lvAt }, ai: { mise: st.mise, tri: st.tri_veci_tento_tyden, souboj: st.souboj_mesice }, errs };
   console.log(JSON.stringify(out, null, 1));
   const ok = !today.hidden && /Mise/i.test(today.card) && /Level \d\/4/.test(today.card) && /Tento týden/i.test(today.card) && /L\d\/4/.test(today.hero)
     && lvSaved.every(x => x[1] != null && x[2] === null) && wkDone === true && /Vedeš|Prohráváš|remíza/.test(rv1.duel) && /3 věci tohoto týdne/.test(rv1.had)
-    && areas.length === 2 && areas[0].name === 'Tělo' && g3.list.length === 3 && /Máš 3 věci/.test(g3.txt) && g2 === 2 && before.join() !== after.join() && /Hlavní věc/.test(coachWk)
-    && newHm && newHm.area === areas[0].id && lvUp.g.lv >= 2 && lvUp.g.lvAt === '2026-11-15' && /Nový level/.test(lvUp.card)
-    && st.oblasti_zivota.length === 2 && st.mise.some(m => m.level) && st.tri_veci_tento_tyden.length === 2 && st.souboj_mesice && !errs.length;
+    && noAreas && g3.list.length === 3 && /Máš 3 věci/.test(g3.txt) && g2 === 2 && before.join() !== after.join() && /Hlavní věc/.test(coachWk)
+    && newHm && newHm.start > 0 && lvUp.g.lv >= 2 && lvUp.g.lvAt === '2026-11-15' && /Nový level/.test(lvUp.card)
+    && !('oblasti_zivota' in st) && st.mise.some(m => m.level) && st.tri_veci_tento_tyden.length === 2 && st.souboj_mesice && !errs.length;
   console.log(ok ? 'PASS' : 'FAIL'); await b.close(); process.exit(ok ? 0 : 1);
 })();

@@ -623,10 +623,10 @@
     const tk = todayKey(), k = state.key, live = goalLive(tk);
     goalLevelCheck(tk);
     renderGoalLines();
-    const wk = wgList(mondayOf(tk)), du = duel(tk);
-    $("goalCard").hidden = k !== tk || !(live.length || wk.length || du);
+    const wk = wgList(mondayOf(tk));
+    $("goalCard").hidden = k !== tk || !(live.length || wk.length);
     if (k !== tk) { $("goalToday").innerHTML = ""; return; }
-    $("goalToday").innerHTML = (wk.length ? `<p class="gsec">Tento týden</p>${wkHtml(mondayOf(tk), true)}` : "") + (du ? `<p class="gsec">Souboj měsíce · ${esc(du.name)}</p>${duelHtml(du, false)}` : "") + (live.length ? `<p class="gsec">Mise</p>` + live.map(g => goalRow(g, tk)).join("") : "");
+    $("goalToday").innerHTML = (wk.length ? `<p class="gsec">Tento týden</p>${wkHtml(mondayOf(tk), true)}` : "") + (live.length ? `<p class="gsec">Mise</p>` + live.map(g => goalRow(g, tk)).join("") : "");
   }
   function renderGoalsOv() {
     const tk = todayKey(), live = goalLive(tk), du = duel(tk);

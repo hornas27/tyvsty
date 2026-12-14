@@ -65,7 +65,7 @@ const { chromium } = require('playwright'); const SP = process.env.OUT;
   const st = await p.evaluate(() => JSON.parse(document.getElementById('tcRaw').textContent));
   const out = { today, lvSaved, wkDone, rv1, areas, g3, g2, before, after, coachWk, newHm, lvUp: { card: lvUp.card.slice(0, 400), lv: lvUp.g.lv, lvAt: lvUp.g.lvAt }, ai: { oblasti: st.oblasti_zivota, mise: st.mise, tri: st.tri_veci_tento_tyden, souboj: st.souboj_mesice }, errs };
   console.log(JSON.stringify(out, null, 1));
-  const ok = !today.hidden && /Mise/i.test(today.card) && /Level \d\/4/.test(today.card) && /Souboj/i.test(today.card) && /Tento týden/i.test(today.card) && /L\d\/4/.test(today.hero)
+  const ok = !today.hidden && /Mise/i.test(today.card) && /Level \d\/4/.test(today.card) && /Tento týden/i.test(today.card) && /L\d\/4/.test(today.hero)
     && lvSaved.every(x => x[1] != null && x[2] === null) && wkDone === true && /Vedeš|Prohráváš|remíza/.test(rv1.duel) && /3 věci tohoto týdne/.test(rv1.had)
     && areas.length === 2 && areas[0].name === 'Tělo' && g3.list.length === 3 && /Máš 3 věci/.test(g3.txt) && g2 === 2 && before.join() !== after.join() && /Hlavní věc/.test(coachWk)
     && newHm && newHm.area === areas[0].id && lvUp.g.lv >= 2 && lvUp.g.lvAt === '2026-11-15' && /Nový level/.test(lvUp.card)

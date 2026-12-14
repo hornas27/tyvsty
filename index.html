@@ -998,6 +998,30 @@ details.setsec[open]>summary{margin-bottom:12px}
 .rlmax{margin-top:10px;border:1px solid currentColor;background:none;color:inherit;opacity:.65;border-radius:999px;padding:6px 12px;font-size:13px;cursor:pointer}
 .rlmax.on{opacity:1;font-weight:700}
 #rlAnswer .tmsg{max-width:100%}
+
+/* systém: mise, týden, souboj */
+.gsec{margin:12px 0 6px;font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--soft)}
+.goalcard .gsec:first-child{margin-top:0}
+.gtrack{position:relative}
+.gtrack s{position:absolute;top:0;bottom:0;width:2px;margin-left:-1px;background:var(--card);z-index:2;text-decoration:none}
+.glv{margin:6px 0 0;font-size:13px} .glvup{display:inline-block;margin-left:6px;padding:1px 8px;border-radius:999px;background:var(--good);color:#0B0C0D;font-size:11px;font-weight:700}
+.wk3{list-style:none;margin:0;padding:0}
+.wk3 li{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--line);font-size:14px}
+.wk3 li:last-child{border-bottom:0}
+.wk3 .wkt{flex:1} .wk3 small{color:var(--soft);font-size:12px}
+.wkchk{flex:none;width:26px;height:26px;border-radius:50%;border:2px solid var(--soft);background:none;color:var(--ink);display:grid;place-items:center;font-size:13px;font-weight:700;padding:0;cursor:pointer}
+.wk3 li.on .wkchk{background:var(--good);border-color:var(--good);color:#0B0C0D}
+.wk3 li.on .wkt{color:var(--soft)} .wk3 li.lost small{color:var(--bad)}
+.wk3.set .wkchk{cursor:default}
+.dhead{margin:0 0 6px;font-size:15px}
+.drow{display:flex;align-items:center;gap:10px;padding:7px 10px;border-radius:10px;background:var(--bg);margin-bottom:5px;font-size:14px;border-left:3px solid var(--soft)}
+.drow span{flex:1} .drow small{color:var(--soft);font-weight:400} .drow.good{border-left-color:var(--good)} .drow.bad{border-left-color:var(--bad)}
+.rvstep{margin:0 0 10px;font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--soft)}
+.rvcoach{margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}
+.area{padding:10px 0;border-bottom:1px solid var(--line)} .area:last-of-type{border-bottom:0}
+.aname{margin:0 0 6px;display:flex;flex-direction:column;gap:2px} .aname b{font-size:16px} .aname small{color:var(--soft);font-size:13px}
+.arrow{display:grid;grid-template-columns:1fr 2fr;gap:6px;margin-bottom:6px}
+.arrow input{min-width:0;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:10px;padding:9px;font:inherit;font-size:14px}
 </style>
 </head>
 <body>
@@ -1056,9 +1080,9 @@ details.setsec[open]>summary{margin-bottom:12px}
         <div id="coachPlan"></div>
         <div id="coachWatchWrap"><p class="lbl" style="margin:14px 0 8px">Kouč hlídá</p><div class="cwatch" id="coachWatch"></div></div>
       </div>
-      <div class="card goalcard" id="goalCard" hidden><p class="sec-t" style="margin:0 0 4px">Cíle</p><div id="goalToday"></div></div>
+      <div class="card goalcard" id="goalCard" hidden><div id="goalToday"></div></div>
       <div class="banner pause" id="pauseBanner" hidden><span id="pauseTxt"></span><button type="button" class="btn sm" id="pauseEnd">Už jsem zdravý</button></div>
-      <div class="banner" id="sumBanner" hidden><span>Uzavři týden a dej si cíl na další.</span><button type="button" class="btn sm" id="sumBannerBtn">Bilance týdne</button></div>
+      <div class="banner" id="sumBanner" hidden><span>Týdenní kontrola: 10 minut, jak šel týden a 3 věci na další.</span><button type="button" class="btn sm" id="sumBannerBtn">Otevřít</button></div>
       <div class="card" id="taskCard" hidden><div class="notes-head"><p class="sec-t" style="margin:0">Dnes v kalendáři</p><button type="button" class="linkbtn" id="taskOpen">Otevřít</button></div><ul class="tasklist" id="taskList"></ul></div>
 
       <div class="card" id="ranoCard">
@@ -1182,11 +1206,11 @@ details.setsec[open]>summary{margin-bottom:12px}
 
     <!-- OVERVIEW -->
     <section id="v-overview" hidden>
-      <button type="button" class="rvopen" id="openReview"><span><b>Bilance týdne</b><small>jak šel týden a cíl na další</small></span><span aria-hidden="true">›</span></button>
+      <button type="button" class="rvopen" id="openReview"><span><b>Týdenní kontrola</b><small>jak šel týden, mise, souboj a 3 věci na další</small></span><span aria-hidden="true">›</span></button>
       <div class="ov">
         <!-- CÍLE S TERMÍNEM -->
         <div class="card span2 goalcard" id="goalOv">
-          <div class="th"><p class="q">Cíle</p><button type="button" class="linkbtn" id="goalOvSet">Upravit</button></div>
+          <div class="th"><p class="q">Mise</p><button type="button" class="linkbtn" id="goalOvSet">Upravit</button></div>
           <div id="goalOvList"></div>
         </div>
 
@@ -1354,15 +1378,26 @@ details.setsec[open]>summary{margin-bottom:12px}
       <div class="card">
         <div class="sumhead">
           <button class="iconbtn" id="rvPrev" aria-label="Předchozí týden"><svg viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg></button>
-          <div><p class="q" style="margin:0">Bilance týdne</p><small class="hint" id="rvTitle" style="margin:0"></small></div>
+          <div><p class="q" style="margin:0">Týdenní kontrola</p><small class="hint" id="rvTitle" style="margin:0"></small></div>
           <button class="iconbtn" id="rvNext" aria-label="Další týden"><svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></button>
         </div>
+        <p class="rvstep">1 · Jak šel týden</p>
         <div id="rvRows"></div>
+        <div class="rvcoach"><button type="button" class="btn" id="tcWeekBtn">Rozbor týdne od trenéra</button>
+        <div class="hint" id="tcWeekMsg"></div>
+        <div class="coachout" id="tcWeekOut" hidden></div></div>
+      </div>
+      <div class="card" id="rvHad" hidden></div>
+      <div class="card">
+        <p class="rvstep">2 · Můj směr a mise</p>
+        <div id="rvAreas"></div>
+      </div>
+      <div class="card" id="rvDuelCard" hidden>
+        <p class="rvstep">3 · <span id="rvDuelT">Souboj</span></p>
+        <div id="rvDuel"></div>
       </div>
       <div class="card">
-        <div id="rvHad"></div>
-        <p class="sec-t">Cíl na týden <span id="rvGoalWk"></span></p>
-        <p class="hint" style="margin:-4px 0 10px">Jeden cíl. Kouč ho celý týden hlídá na záložce Dnes.</p>
+        <p class="rvstep">4 · 3 věci na týden <span id="rvGoalWk"></span></p>
         <div id="rvGoal"></div>
       </div>
       <button type="button" class="btn ghost" id="rvBack">Zpět na Přehled</button>
@@ -1384,13 +1419,6 @@ details.setsec[open]>summary{margin-bottom:12px}
         <div class="tquick" id="tcQuick"><button type="button" data-q="Jak jsem na tom a co dnes?">Jak jsem na tom?</button><button type="button" data-q="Stihnu cíl na půlmaraton? Co pro to musím udělat?">Stihnu půlmaraton?</button><button type="button" data-q="Uprav mi zbytek týdne podle toho, jak jsem na tom.">Uprav týden</button><button type="button" data-q="Jak jde síla v gymu a co změnit?">Síla v gymu</button></div>
         <div class="tin"><textarea id="tcIn" rows="2" maxlength="1500" placeholder="Napiš trenérovi…"></textarea><button type="button" class="btn" id="tcSend">Poslat</button></div>
         <div class="hint" id="tcMsg"></div>
-      </div>
-      <div class="card" id="tcWeekCard">
-        <div class="th"><p class="q">Rozbor týdne</p></div>
-        <p class="hint" style="margin-top:0">V neděli večer nebo v pondělí: co se povedlo, co ne a hlavní věc na další týden.</p>
-        <button type="button" class="btn" id="tcWeekBtn">Rozbor týdne od trenéra</button>
-        <div class="hint" id="tcWeekMsg"></div>
-        <div class="coachout" id="tcWeekOut" hidden></div>
       </div>
       <div class="card" id="tcMemCard">
         <div class="th"><p class="q">Paměť trenéra</p></div>
@@ -1478,10 +1506,11 @@ details.setsec[open]>summary{margin-bottom:12px}
       </details>
 
       <details class="card setsec" id="goalSet" data-sec="terminy">
-        <summary><span><b>Cíle s termínem</b><small>váha, cvik nebo cokoli jiného do určitého dne</small></span></summary>
-        <div class="hint" style="margin:0 0 12px">Třeba váha 90 kg do 31. 12. nebo bench 100 kg × 6 do března. Na Dnes a v Přehledu uvidíš, jestli to stíháš. Cílů může být víc a kdykoli je upravíš.</div>
+        <summary><span><b>Mise</b><small>velké cíle s termínem a 4 levely</small></span></summary>
+        <div class="hint" style="margin:0 0 12px">Mise = velký cíl do určitého dne: váha, cvik, půlmaraton nebo cokoli jiného. Cesta je rozdělená na 4 levely a appka je odemyká sama podle tvých čísel.</div>
         <ul class="chlist" id="gsList"></ul>
-        <div class="seg" id="gsType" role="group" aria-label="Typ cíle"><button type="button" data-t="weight" aria-pressed="true">Váha</button><button type="button" data-t="lift" aria-pressed="false">Cvik</button><button type="button" data-t="custom" aria-pressed="false">Vlastní</button></div>
+        <div class="seg" id="gsType" role="group" aria-label="Typ cíle"><button type="button" data-t="weight" aria-pressed="true">Váha</button><button type="button" data-t="lift" aria-pressed="false">Cvik</button><button type="button" data-t="hm" aria-pressed="false">Půlmaraton</button><button type="button" data-t="custom" aria-pressed="false">Vlastní</button></div>
+        <div class="field" id="gsAreaWrap" hidden style="margin-top:10px"><label for="gsArea">Oblast života</label><select id="gsArea"></select></div>
         <div id="gsCustWrap" hidden style="margin-top:10px"><div class="field"><label for="gsName">Co je cíl</label><input id="gsName" type="text" maxlength="60" placeholder="třeba Přečíst knihy"></div>
           <p class="hint" style="margin:6px 0 0">S číslem appka počítá tempo a stav zapisuješ na Dnes. Bez čísla je to splněno / nesplněno.</p></div>
         <div class="field" id="gsExWrap" hidden style="margin-top:10px"><label for="gsEx">Cvik</label><select id="gsEx"></select></div>
@@ -1495,7 +1524,7 @@ details.setsec[open]>summary{margin-bottom:12px}
           <div class="field"><label for="gsTo">Do kdy</label><input id="gsTo" type="date"></div>
         </div>
         <div class="field" id="gsStartWrap" hidden style="margin-top:10px"><label for="gsStart">Teď mám (u vlastního cíle s číslem)</label><input id="gsStart" type="number" inputmode="decimal" step="any" placeholder="0"></div>
-        <div class="row" style="margin-top:12px"><button type="button" class="btn" id="gsSave">Přidat cíl</button><button type="button" class="btn ghost" id="gsCancel" hidden>Zrušit</button><span class="hint" id="gsMsg" style="margin:0"></span></div>
+        <div class="row" style="margin-top:12px"><button type="button" class="btn" id="gsSave">Přidat misi</button><button type="button" class="btn ghost" id="gsCancel" hidden>Zrušit</button><span class="hint" id="gsMsg" style="margin:0"></span></div>
       </details>
 
       <details class="card setsec" data-sec="plan">
@@ -1592,7 +1621,7 @@ details.setsec[open]>summary{margin-bottom:12px}
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-<script src="app.js?v=52"></script>
+<script src="app.js?v=53"></script>
 <script type="module" src="ai.js?v=25"></script>
 </body>
 </html>

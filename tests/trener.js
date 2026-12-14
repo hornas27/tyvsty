@@ -46,9 +46,10 @@ const { chromium } = require('playwright'); const SP = process.env.OUT;
   await p.fill('#tcIn', 'Při běhu mám tlak na hrudi.'); await p.click('#tcSend'); await p.waitForTimeout(400);
   const safety = await p.evaluate(() => { const m = [...document.querySelectorAll('#tcChat .tmsg')].pop(); return { safe: m.classList.contains('safe'), t: m.innerText.slice(0, 80) }; });
   // rozbor týdne
-  await p.click('#tcWeekBtn'); await p.waitForTimeout(700);
+  await p.click('#tabs [data-view="overview"]'); await p.waitForTimeout(300); await p.click('#openReview'); await p.waitForTimeout(400); await p.click('#tcWeekBtn'); await p.waitForTimeout(700);
   const week = await p.evaluate(() => document.getElementById('tcWeekOut').innerText + ' MSG:' + document.getElementById('tcWeekMsg').innerText);
   await p.screenshot({ path: SP + '/tr2_chat.png', fullPage: true });
+  await p.click('#tabs [data-view="coach"]'); await p.waitForTimeout(300);
   // dotaz k běhu z Dnes (sobota 14. 11.) → připnutý k běhu, vidět i v Trenérovi
   await p.click('#tabs [data-view="today"]'); await p.waitForTimeout(300);
   await p.click('#prevDay'); await p.waitForTimeout(300);

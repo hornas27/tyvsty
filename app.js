@@ -522,7 +522,7 @@
   const goalLive = k => goalsAll().filter(g => g.from <= k && k <= addDays(g.to, 7)).sort((a, b) => a.to.localeCompare(b.to));
   const goalWeight = k => goalLive(k).find(g => g.type === "weight" && k <= g.to && !goalInfo(g, k).done) || null;
   const fmtDay = k => parseKey(k).toLocaleDateString("cs-CZ", { day: "numeric", month: "numeric" });
-  const goalName = g => g.type === "weight" ? "Váha " + fmtKg(g.target) + " kg" : g.type === "custom" ? (g.name || "Cíl") + (g.target ? " " + fmtKg(g.target) + (g.unit ? " " + g.unit : "") : "") : (LIFTS[g.ex] || g.ex) + " " + fmtKg(g.target) + " kg × " + (g.reps || 1);
+  const goalName = g => g.type === "hm" ? "Půlmaraton pod " + fmtRace(g.target) : g.type === "weight" ? "Váha " + fmtKg(g.target) + " kg" : g.type === "custom" ? (g.name || "Cíl") + (g.target ? " " + fmtKg(g.target) + (g.unit ? " " + g.unit : "") : "") : (LIFTS[g.ex] || g.ex) + " " + fmtKg(g.target) + " kg × " + (g.reps || 1);
   const goalShort = g => g.type === "custom" ? (g.name || "Cíl") : goalName(g);
   function goalBest(g, k) { // lift: nejlepší série od začátku cíle (jinak poslední před ním)
     const h = liftHistory(g.ex, addDays(k, 1)); if (!h.length) return null;
@@ -530,6 +530,7 @@
     return pool.reduce((a, x) => x.e > a.e ? x : a, pool[0]);
   }
   function goalNowVal(g, k) {
+    if (g.type === "hm") { const f = runFitness(k); return f ? f.hm : null; }
     if (g.type === "custom") return g.target ? (g.cur ?? g.start ?? 0) : null;
     if (g.type === "weight") { const a = avg7(k); if (a != null) return a; const ks = Object.keys(state.days).filter(x => x <= k && state.days[x].weight != null).sort(); return ks.length ? state.days[ks[ks.length - 1]].weight : null; }
     const b = goalBest(g, k); return b ? b.e : null;
@@ -546,7 +547,8 @@
     const pct = done ? 1 : start != null && now != null && tgt !== start ? Math.max(0, Math.min(1, (now - start) / (tgt - start))) : 0;
     const behind = now != null && exp != null && !done ? (up ? exp - now : now - exp) : 0, tol = g.type === "weight" ? 0.3 : g.type === "custom" ? Math.abs(tgt - (start || 0)) * 0.1 : tgt * 0.02;
     const st = done ? "done" : k > g.to ? "miss" : now == null ? "none" : behind > tol ? "behind" : "ok";
-    return { tgt, now, start, exp, done, pct, st, left, behind, expPct: el / total, need: now != null && left > 0 ? (tgt - now) / (left / 7) : null };
+    const lvl = done ? LV_N : start != null && now != null && tgt !== start ? Math.max(0, Math.min(LV_N, Math.floor(pct * LV_N + 1e-6))) : 0;
+    return { tgt, now, start, exp, done, pct, st, left, behind, expPct: el / total, need: now != null && left > 0 ? (tgt - now) / (left / 7) : null, lvl, lvVal: i => start + (tgt - start) * i / LV_N };
   }
   // kolik kcal na tempo cíle váhy: 1 kg/týden ≈ 1100 kcal denně navíc
   function goalKcal(g, k, gi) {
@@ -556,6 +558,23 @@
     if (r == null) return { noRate: true };
     const d = Math.round(Math.max(-500, Math.min(1000, (gi.need - r) * 1100)) / 50) * 50;
     return Math.abs(d) < 100 ? { fine: true, r } : { delta: d, to: s.kcalTarget + d, r };
+  }
+  const LV_N = 4; // mise má 4 levely: 3 mezistupně + cíl
+  // hodnota levelu čitelně podle typu mise
+  function fmtLv(g, v) {
+    if (v == null) return "—";
+    if (g.type === "hm") return fmtRace(v);
+    if (g.type === "weight") return nf1.format(v) + " kg";
+    if (g.type === "lift") return fmtKg(Math.round(v / (1 + (g.reps || 1) / 30) * 2) / 2) + " kg × " + (g.reps || 1);
+    return fmtKg(Math.round(v * 10) / 10) + (g.unit ? " " + g.unit : "");
+  }
+  const lvHtml = (g, gi) => gi.yesno || gi.start == null ? "" : `<p class="glv"><b>Level ${gi.lvl}/${LV_N}</b>${gi.lvl >= LV_N ? " · mise splněná 🏆" : " · další level: " + esc(fmtLv(g, gi.lvVal(gi.lvl + 1)))}${g.lvAt && gi.lvl > 0 && g.lvAt >= addDays(todayKey(), -3) ? ' <span class="glvup">Nový level!</span>' : ""}</p>`;
+  // levely se ukládají, ať jde ukázat „Nový level!“ (u starých misí se nastaví potichu)
+  function goalLevelCheck(k) {
+    if (!state.settingsLoaded || !state.daysLoaded) return;
+    let ch = false, up = null;
+    const list = goalsAll().map(g => { const gi = goalInfo(g, k); if (gi.yesno || gi.start == null) return g; const was = g.lv; if (was == null || gi.lvl > was) { ch = true; if (was != null) up = { g, l: gi.lvl }; return { ...g, lv: gi.lvl, lvAt: was == null ? g.lvAt || null : k }; } return g; });
+    if (ch) saveSettingsPatch({ goals: list }, up ? (up.l >= LV_N ? "Mise splněná: " + goalShort(up.g) + " 🏆" : "Level up! " + goalShort(up.g) + " · level " + up.l + "/" + LV_N) : null);
   }
   const GST = { ok: ["good", "Podle plánu"], behind: ["warn", "Pozadu"], done: ["good", "Splněno"], miss: ["bad", "Nestihl jsi"], none: ["none", "Chybí data"], open: ["none", "Čeká"] };
   function goalRow(g, k, full) {
@@ -568,6 +587,9 @@
       lines.push("Teď " + fmtKg(gi.now) + " / " + fmtKg(gi.tgt) + u + (gi.done ? "" : " · chybí " + fmtKg(Math.abs(gi.tgt - gi.now)) + u) + (gi.left && !gi.done ? " · " + gi.left + " " + dni(gi.left) : ""));
       if (!gi.done && gi.need != null && k <= g.to) lines.push("Potřebuješ " + (gi.need >= 0 ? "+" : "−") + fmtKg(Math.abs(gi.need) >= 10 ? Math.round(Math.abs(gi.need)) : Math.round(Math.abs(gi.need) * 10) / 10) + u + " týdně." + (gi.st === "behind" ? " Jsi pozadu proti plánu." : "") + (g.curAt ? " Naposledy zapsáno " + fmtDay(g.curAt) : ""));
       lines.push(`<span class="gcnt"><input type="number" inputmode="decimal" step="any" data-gcin="${g.id}" value="${gi.now}" aria-label="Aktuální stav"><button type="button" class="btn sm" data-gcur="${g.id}">Zapsat stav</button></span>`);
+    } else if (g.type === "hm") {
+      lines.push(gi.now != null ? "Odhad teď " + fmtRace(gi.now) + (gi.done ? "" : " · chybí " + fmtRace(gi.now - gi.tgt)) + (gi.left ? " · " + gi.left + " " + dni(gi.left) : "") : "Zapiš běh s časem (aspoň 3 km), trenér spočítá odhad.");
+      if (!gi.done && gi.need != null && k <= g.to) lines.push("Potřebuješ zrychlit o " + Math.max(1, Math.round(-gi.need)) + " s týdně." + (gi.st === "behind" ? " Jsi pozadu proti plánu." : "") + " Odhad se zpřesní, když jednou za 4–6 týdnů dáš 5 km na plno.");
     } else if (w) {
       lines.push(gi.now != null ? "Teď Ø " + nf1.format(gi.now) + " kg" + (gi.done ? "" : " · chybí " + nf1.format(Math.abs(gi.tgt - gi.now)) + " kg") + (gi.left ? " · " + gi.left + " " + dni(gi.left) : "") : "Zatím bez vážení. Váž se každé ráno.");
       if (!gi.done && gi.need != null && k <= g.to) { const r = rateAt(k); lines.push("Potřebuješ " + sg(gi.need) + " kg týdně" + (r != null ? ", teď jedeš " + sg(r) + "." : ".") + (gi.st === "behind" ? " Pozadu o " + nf1.format(gi.behind) + " kg." : "")); }
@@ -582,72 +604,79 @@
       if (!gi.done && k <= g.to && exIdsFor(k).includes(g.ex) && planOf(k).type === "gym") { const s2 = liftSuggestion(g.ex, k); lines.push("Dnes je na řadě." + (s2 ? " Zkus " + fmtKg(s2.w) + " kg × " + s2.r + "." : "")); }
       else if (gi.st === "behind") lines.push("Pozadu proti plánu. Každý trénink aspoň +1 opakování.");
     }
-    if (gi.st === "done" && !gi.yesno) lines.push(w ? "Drž to. Cíl je udržet průměr." : "Máš to. Nastav si další cíl.");
+    if (gi.st === "done" && !gi.yesno) lines.push(w ? "Drž to. Cíl je udržet průměr." : "Máš to. Nastav si další misi.");
     if (gi.st === "miss") lines.push("Termín byl " + fmtDay(g.to) + ". Posuň ho v Nastavení nebo dej nový.");
-    return `<div class="goal"><div class="gtop"><b>${esc(goalName(g))}<small> do ${fmtDay(g.to)}</small></b><span class="status ${c}">${t}</span></div>
-      <div class="gtrack"><i style="width:${Math.max(gi.pct * 100, 2).toFixed(1)}%"></i>${gi.st === "done" || gi.yesno ? "" : `<em style="left:${(gi.expPct * 100).toFixed(1)}%" title="kde bys měl být dnes"></em>`}</div>
-      ${lines.map(x => `<p class="gsub">${x}</p>`).join("")}</div>`;
+    const ar = areaOf(g);
+    return `<div class="goal"><div class="gtop"><b>${esc(goalName(g))}<small> do ${fmtDay(g.to)}${ar ? " · " + esc(ar.name) : ""}</small></b><span class="status ${c}">${t}</span></div>
+      <div class="gtrack">${gi.yesno ? "" : [1, 2, 3].map(i => `<s style="left:${i * 25}%"></s>`).join("")}<i style="width:${Math.max(gi.pct * 100, 2).toFixed(1)}%"></i>${gi.st === "done" || gi.yesno ? "" : `<em style="left:${(gi.expPct * 100).toFixed(1)}%" title="kde bys měl být dnes"></em>`}</div>
+      ${lvHtml(g, gi)}${lines.map(x => `<p class="gsub">${x}</p>`).join("")}</div>`;
   }
   function renderGoalLines() {
     const tk = todayKey(), live = goalLive(tk);
     $("heroGoal").hidden = live.length > 0;
     $("goalLines").innerHTML = live.map(g => { const gi = goalInfo(g, tk), c = GST[gi.st][0];
       const when = gi.st === "done" ? "splněno ✓" : gi.st === "miss" ? "termín minul" : gi.left ? "za " + gi.left + " " + dni(gi.left) : "dnes";
-      const val = gi.yesno || gi.st === "done" || gi.now == null ? "" : g.type === "weight" ? " · Ø " + nf1.format(gi.now) + " kg" : g.type === "custom" ? " · " + fmtKg(gi.now) + "/" + fmtKg(gi.tgt) : "";
+      const val = (gi.yesno || gi.st === "done" || gi.now == null ? "" : g.type === "weight" ? " · Ø " + nf1.format(gi.now) + " kg" : g.type === "custom" ? " · " + fmtKg(gi.now) + "/" + fmtKg(gi.tgt) : g.type === "hm" ? " · teď " + fmtRace(gi.now) : "") + (gi.yesno || gi.start == null || gi.st === "done" ? "" : " · L" + gi.lvl + "/" + LV_N);
       return `<div class="gline ${c}"><div><b>${esc(goalShort(g))}</b> ${when}${val}</div><span class="gl-track"><i style="width:${Math.max(gi.pct * 100, 2).toFixed(1)}%"></i></span></div>`; }).join("");
   }
   function renderGoals() {
-    renderGoalLines();
     const tk = todayKey(), k = state.key, live = goalLive(tk);
-    $("goalCard").hidden = k !== tk || !live.length;
-    $("goalToday").innerHTML = k === tk ? live.map(g => goalRow(g, tk)).join("") : "";
+    goalLevelCheck(tk);
+    renderGoalLines();
+    const wk = wgList(mondayOf(tk)), du = duel(tk);
+    $("goalCard").hidden = k !== tk || !(live.length || wk.length || du);
+    if (k !== tk) { $("goalToday").innerHTML = ""; return; }
+    $("goalToday").innerHTML = (wk.length ? `<p class="gsec">Tento týden</p>${wkHtml(mondayOf(tk), true)}` : "") + (du ? `<p class="gsec">Souboj měsíce · ${esc(du.name)}</p>${duelHtml(du, false)}` : "") + (live.length ? `<p class="gsec">Mise</p>` + live.map(g => goalRow(g, tk)).join("") : "");
   }
   function renderGoalsOv() {
-    const tk = todayKey(), live = goalLive(tk);
-    $("goalOvList").innerHTML = live.length ? live.map(g => goalRow(g, tk, true)).join("") : `<p class="hint" style="margin:0">Nastav si cíl s termínem: váhu nebo cvik. Appka ti ukáže, jestli to stíháš.</p>`;
+    const tk = todayKey(), live = goalLive(tk), du = duel(tk);
+    $("goalOvList").innerHTML = (live.length ? live.map(g => goalRow(g, tk, true)).join("") : `<p class="hint" style="margin:0">Nastav si misi: váhu, cvik, půlmaraton nebo cokoli jiného. Má 4 levely a appka ti ukáže, jestli to stíháš.</p>`) + (du ? `<p class="gsec">Souboj měsíce · ${esc(du.name)}</p>${duelHtml(du, true)}` : "");
   }
   function renderGoalSettings() {
     const type = state.gsType || "weight", list = goalsAll().slice().sort((a, b) => b.to.localeCompare(a.to));
     document.querySelectorAll("#gsType button").forEach(b => b.setAttribute("aria-pressed", b.dataset.t === type));
     $("gsExWrap").hidden = type !== "lift"; $("gsRepsWrap").hidden = type !== "lift"; $("gsCustWrap").hidden = type !== "custom"; $("gsStartWrap").hidden = type !== "custom" || !!state.gsEdit; $("gsUnitWrap").hidden = type !== "custom";
-    $("gsTargetL").textContent = type === "custom" ? "Cílové číslo (nepovinné)" : "Cíl"; $("gsTargetU").hidden = type === "custom";
+    $("gsTargetL").textContent = type === "custom" ? "Cílové číslo (nepovinné)" : type === "hm" ? "Cílový čas" : "Cíl"; $("gsTargetU").hidden = type === "custom" || type === "hm";
+    $("gsTarget").type = type === "hm" ? "text" : "number"; $("gsTarget").placeholder = type === "hm" ? "1:40:00" : "";
+    const ar = areas(), av = $("gsArea").value; $("gsArea").innerHTML = `<option value="">Bez oblasti</option>` + ar.map(a => `<option value="${esc(a.id)}">${esc(a.name)}</option>`).join(""); $("gsArea").value = ar.some(a => a.id === av) ? av : ""; $("gsAreaWrap").hidden = !ar.length;
     if (!$("gsEx").options.length) $("gsEx").innerHTML = Object.keys(LIFTS).sort((a, b) => (MAIN_LIFTS.includes(b) - MAIN_LIFTS.includes(a)) || LIFTS[a].localeCompare(LIFTS[b], "cs")).map(id => `<option value="${esc(id)}">${esc(LIFTS[id])}</option>`).join("");
     if (!$("gsFrom").value) $("gsFrom").value = todayKey();
     $("gsSave").textContent = state.gsEdit ? "Uložit změny" : "Přidat cíl"; $("gsCancel").hidden = !state.gsEdit;
-    $("gsList").innerHTML = list.length ? list.map(g => `<li><span>${esc(goalName(g))} · do ${fmtDay(g.to)}</span><button type="button" class="linkbtn" data-gsed="${g.id}">Upravit</button><button type="button" class="linkbtn del${state.gsArm === g.id ? " armed" : ""}" data-gsdel="${g.id}">${state.gsArm === g.id ? "Opravdu smazat?" : "Smazat"}</button></li>`).join("") : `<li class="empty">Zatím žádný cíl s termínem.</li>`;
+    $("gsList").innerHTML = list.length ? list.map(g => `<li><span>${esc(goalName(g))} · do ${fmtDay(g.to)}</span><button type="button" class="linkbtn" data-gsed="${g.id}">Upravit</button><button type="button" class="linkbtn del${state.gsArm === g.id ? " armed" : ""}" data-gsdel="${g.id}">${state.gsArm === g.id ? "Opravdu smazat?" : "Smazat"}</button></li>`).join("") : `<li class="empty">Zatím žádná mise.</li>`;
   }
   function bindGoals() {
     $("gsType").addEventListener("click", e => { const b = e.target.closest("[data-t]"); if (!b) return; state.gsType = b.dataset.t; renderGoalSettings(); });
     const reset = () => { state.gsEdit = null; $("gsName").value = ""; $("gsUnit").value = ""; $("gsStart").value = ""; $("gsTarget").value = ""; $("gsReps").value = ""; $("gsTo").value = ""; $("gsFrom").value = todayKey(); $("gsMsg").textContent = ""; };
     $("gsCancel").onclick = () => { reset(); renderGoalSettings(); };
     $("gsSave").onclick = () => {
-      const type = state.gsType || "weight", target = num($("gsTarget").value), reps = type === "lift" ? Math.round(num($("gsReps").value) || 0) : null;
+      const type = state.gsType || "weight", target = type === "hm" ? parseDur($("gsTarget").value) : num($("gsTarget").value), reps = type === "lift" ? Math.round(num($("gsReps").value) || 0) : null;
       const from = $("gsFrom").value || todayKey(), to = $("gsTo").value, ex = type === "lift" ? $("gsEx").value : null;
       const name = $("gsName").value.trim().slice(0, 60), unit = $("gsUnit").value.trim().slice(0, 20);
       if (type === "custom" && !name) { $("gsMsg").textContent = "Napiš, co je cíl."; return; }
-      if (type !== "custom" && (!target || target <= 0)) { $("gsMsg").textContent = "Vyplň cílovou váhu."; return; }
+      if (type !== "custom" && (!target || target <= 0)) { $("gsMsg").textContent = type === "hm" ? "Vyplň cílový čas, třeba 1:40:00." : "Vyplň cílovou váhu."; return; }
       if (type === "lift" && (!reps || reps < 1 || reps > 30)) { $("gsMsg").textContent = "Vyplň opakování (1–30)."; return; }
       if (!to || to <= from) { $("gsMsg").textContent = "Termín musí být po začátku."; return; }
       const old = goalsAll().find(g => g.id === state.gsEdit);
-      const g = { id: old ? old.id : "g" + Date.now().toString(36), type, target: target && target > 0 ? target : null, ex, reps, from, to, start: null };
+      const g = { id: old ? old.id : "g" + Date.now().toString(36), type, target: target && target > 0 ? target : null, ex, reps, from, to, start: null, area: $("gsArea").value || null, lv: old && old.type === type ? old.lv ?? null : null, lvAt: old ? old.lvAt || null : null };
       if (type === "custom") { Object.assign(g, { name, unit, cur: old && old.type === "custom" ? old.cur ?? null : null, curAt: old ? old.curAt || null : null, done: old ? !!old.done : false, doneAt: old ? old.doneAt || null : null }); g.start = old && old.type === "custom" ? old.start ?? 0 : num($("gsStart").value) ?? 0; if (g.cur == null) g.cur = g.start; }
       else g.start = old && old.type === type && old.ex === ex && old.from === from && old.start != null ? old.start : goalNowVal(g, from) ?? goalNowVal(g, todayKey());
       const list = goalsAll().filter(x => x.id !== g.id).concat(g);
-      reset(); saveSettingsPatch({ goals: list }, old ? "Cíl upraven ✓" : "Cíl nastaven ✓ Uvidíš ho na Dnes.");
+      reset(); saveSettingsPatch({ goals: list }, old ? "Mise upravena ✓" : "Mise nastavena ✓ Uvidíš ji na Dnes.");
     };
     $("goalSet").addEventListener("click", e => {
       const ed = e.target.closest("[data-gsed]");
-      if (ed) { const g = goalsAll().find(x => x.id === ed.dataset.gsed); if (!g) return; state.gsEdit = g.id; state.gsType = g.type; renderGoalSettings(); if (g.ex) $("gsEx").value = g.ex; $("gsTarget").value = g.target ?? ""; $("gsName").value = g.name || ""; $("gsUnit").value = g.unit || ""; $("gsStart").value = g.start ?? ""; $("gsReps").value = g.reps || ""; $("gsFrom").value = g.from; $("gsTo").value = g.to; $("gsMsg").textContent = ""; return; }
+      if (ed) { const g = goalsAll().find(x => x.id === ed.dataset.gsed); if (!g) return; state.gsEdit = g.id; state.gsType = g.type; renderGoalSettings(); if (g.ex) $("gsEx").value = g.ex; $("gsTarget").value = g.type === "hm" ? fmtRace(g.target) : g.target ?? ""; $("gsArea").value = g.area || ""; $("gsName").value = g.name || ""; $("gsUnit").value = g.unit || ""; $("gsStart").value = g.start ?? ""; $("gsReps").value = g.reps || ""; $("gsFrom").value = g.from; $("gsTo").value = g.to; $("gsMsg").textContent = ""; return; }
       const dl = e.target.closest("[data-gsdel]"); if (!dl) return;
       if (state.gsArm !== dl.dataset.gsdel) { state.gsArm = dl.dataset.gsdel; renderGoalSettings(); return; }
-      state.gsArm = null; if (state.gsEdit === dl.dataset.gsdel) reset(); saveSettingsPatch({ goals: goalsAll().filter(g => g.id !== dl.dataset.gsdel) }, "Cíl smazán");
+      state.gsArm = null; if (state.gsEdit === dl.dataset.gsdel) reset(); saveSettingsPatch({ goals: goalsAll().filter(g => g.id !== dl.dataset.gsdel) }, "Mise smazána");
     });
     const upd = (id, f, msg) => saveSettingsPatch({ goals: goalsAll().map(g => g.id === id ? { ...g, ...f(g) } : g) }, msg);
     const kcalBtn = e => {
       const dn = e.target.closest("[data-gdone]"); if (dn) { upd(dn.dataset.gdone, g => ({ done: !g.done, doneAt: g.done ? null : todayKey() }), "Uloženo ✓"); return; }
       const cu = e.target.closest("[data-gcur]"); if (cu) { const inp = cu.parentElement.querySelector("[data-gcin]"), v = num(inp && inp.value); if (v == null) return; upd(cu.dataset.gcur, () => ({ cur: v, curAt: todayKey() }), "Stav zapsán ✓"); return; }
       const b = e.target.closest("[data-gkcal]"); if (!b) return; const v = Number(b.dataset.gkcal); saveSettingsPatch({ kcalTarget: v, kcalChangedAt: todayKey() }, "Cíl kalorií: " + nf0.format(v) + " kcal ✓"); };
-    $("goalCard").addEventListener("click", kcalBtn); $("goalOv").addEventListener("click", kcalBtn);
+    $("goalCard").addEventListener("click", kcalBtn); $("goalOv").addEventListener("click", kcalBtn); $("rvAreas").addEventListener("click", kcalBtn);
+    $("goalCard").addEventListener("click", e => { const b = e.target.closest("[data-wgdone]"); if (b) wgToggle(mondayOf(todayKey()), Number(b.dataset.wgdone)); });
     $("goalOvSet").onclick = () => { show("settings"); const d = $("goalSet"); d.open = true; renderGoalSettings(); setTimeout(() => d.scrollIntoView({ block: "start", behavior: "smooth" }), 50); };
   }
 
@@ -708,7 +737,7 @@
   function renderBanners() {
     const tk = todayKey(), mon = weekOf(state.key), d = parseKey(tk);
     void mon;
-    const noGoal = !((state.settings.weekGoals || {})[mondayOf(tk)]);
+    const noGoal = !wgList(mondayOf(tk)).length;
     $("sumBanner").hidden = !(state.key === tk && ((d.getDay() === 0 && new Date().getHours() >= 17) || (d.getDay() === 1 && noGoal)));
   }
   function bindWeekBox() {
@@ -988,7 +1017,10 @@
       pripravenost_dnes: A.ready ? A.ready.score + "/100 – " + A.ready.why : null,
       disciplina: { tento_tyden: A.disc ? A.disc.score : null, minuly_tyden: A.discPrev ? A.discPrev.score : null, dny_v_rade_80_plus: A.streak.cur },
       faze_pripravy: A.phase ? { faze: A.phase.name, do_zavodu_dni: A.phase.days, cil_faze: A.phase.goal, gym: A.phase.gym, kvalitnich_behu_tydne_max: A.phase.q || 1 } : null,
-      cile: A.goals.map(({ g, gi }) => ({ cil: goalName(g), do: g.to, stav: GST[gi.st][1], potreba_za_tyden: gi.need != null ? r1(gi.need) : null })),
+      oblasti_zivota: areas().map(a => ({ oblast: a.name, za_rok_chce: a.year || null })),
+      mise: A.goals.map(({ g, gi }) => ({ mise: goalName(g), oblast: areaOf(g) ? areaOf(g).name : null, do: g.to, stav: GST[gi.st][1], level: gi.yesno || gi.start == null ? null : gi.lvl + "/" + LV_N, dalsi_level: gi.yesno || gi.start == null || gi.lvl >= LV_N ? null : fmtLv(g, gi.lvVal(gi.lvl + 1)), potreba_za_tyden: gi.need != null ? r1(gi.need) : null })),
+      tri_veci_tento_tyden: wgList(mondayOf(k)).map(g => { const w = wgState(g, mondayOf(k)); return goalText(g) + (w.txt ? " (" + w.txt + ")" : w.done ? " (hotovo)" : ""); }),
+      souboj_mesice: (du => du ? { mesic: du.name, skore: du.w + ":" + du.l, polozky: du.rows.map(r => r.n + " " + nfd(r.now) + " vs " + nfd(du.last ? r.tot : r.same)) } : null)(duel(k)),
       pauza: A.pause ? PAUSE_NAME[A.pause.type] + " od " + A.pause.from : null,
       upozorneni_planu_tydne: ck.slice(0, 5),
       pristich_7_dni: next
@@ -1003,7 +1035,7 @@
     state.coach = { ...coachData(), ...patch };
     const c = state.coach; if (c.msgs.length > 400) state.coach = { ...c, msgs: c.msgs.slice(-400), sumUpto: Math.max(0, c.sumUpto - (c.msgs.length - 400)) };
     trackSave(store.saveCoach(state.coach)).catch(e => showSave("Trenér se neuložil: " + (e.code || e.message)));
-    if (state.view === "coach") renderCoachView(); else if (state.view === "today") renderRunThread(state.key);
+    if (state.view === "coach") renderCoachView(); else if (state.view === "today") renderRunThread(state.key); else if (state.view === "review") renderReview();
   }
   const SAFETY_RE = /bolest\w* na hrudi|hrud\w* bol|tlak na hrudi|píchá mě na hrudi|bušení srdce|nepravideln\w* tep|omdl|mdlob|dušnost|nemůžu dýchat|vykašl\w* krev|horečk/i;
   const SAFETY_TXT = "Tohle neřeší trenér. Dnes netrénuj vůbec. Při bolesti na hrudi, dušnosti nebo mdlobě volej hned 155, jinak se ještě dnes ozvi doktorovi. Trénink počká.";
@@ -1039,7 +1071,7 @@
     }
   }
   async function coachWeekReview() {
-    const ai = coachAI(), tk = todayKey(), mon = parseKey(tk).getDay() === 1 ? addDays(mondayOf(tk), -7) : mondayOf(tk);
+    const ai = coachAI(), tk = todayKey(), mon = state.rvWeek || reviewWeekDefault();
     if (!ai || !ai.coachWeek) { $("tcWeekMsg").textContent = coachErrText(); return; }
     $("tcWeekBtn").disabled = true; $("tcWeekMsg").textContent = "Trenér prochází týden…";
     try {
@@ -1092,12 +1124,6 @@
     $("tcChat").innerHTML = shown.length ? shown.map(msgHtml).join("") + (state.coachBusy ? `<div class="tmsg co busy"><p>Trenér píše…</p></div>` : "") : `<p class="hint" style="margin:0">Zeptej se na cokoli: jak jsi na tom, co dnes, jak upravit týden, co s bolestí. Trenér vidí všechna tvoje data a pamatuje si, o čem jste mluvili.</p>${state.coachBusy ? `<div class="tmsg co busy"><p>Trenér píše…</p></div>` : ""}`;
     $("tcMsg").textContent = state.coachErr || ""; $("tcSend").disabled = !!state.coachBusy;
     if (!state.coachAll || state.coachBusy) $("tcChat").scrollTop = $("tcChat").scrollHeight;
-    // týden
-    const tk = todayKey(), dow = parseKey(tk).getDay(), wmon = dow === 1 ? addDays(mondayOf(tk), -7) : mondayOf(tk), wr = c.weekly[wmon] || c.weekly[mondayOf(tk)];
-    $("tcWeekBtn").textContent = wr ? "Nový rozbor týdne" : "Rozbor týdne od trenéra";
-    $("tcWeekBtn").classList.toggle("ghost", !!wr || !(dow === 0 || dow === 1));
-    $("tcWeekOut").hidden = !wr;
-    if (wr) $("tcWeekOut").innerHTML = `<b>${esc(wr.head || "")}</b>${(wr.good || []).length ? `<p class="tgood">${wr.good.map(esc).join("<br>")}</p>` : ""}${(wr.bad || []).length ? `<p class="tbad">${wr.bad.map(esc).join("<br>")}</p>` : ""}${wr.focus ? `<p><b>Hlavní věc:</b> ${esc(wr.focus)}</p>` : ""}${wr.next ? `<p><b>Další týden:</b> ${esc(wr.next).replace(/\n/g, "<br>")}</p>` : ""}`;
     // paměť
     $("tcMemPend").innerHTML = c.memPending.map(m => `<div class="tmem pend"><span>${esc(m.t)}</span><button type="button" class="btn sm" data-memok="${m.id}">Uložit</button><button type="button" class="linkbtn" data-memno="${m.id}">Ne</button></div>`).join("");
     $("tcMemPendT").hidden = !c.memPending.length;
@@ -1105,6 +1131,13 @@
     // deník
     const lg = c.log.slice(-10).reverse();
     $("tcLog").innerHTML = lg.length ? lg.map(l => `<li><div><small>${fmtShort(l.day)}</small><span>${esc(l.text)}</span></div><div class="tlb"><button type="button" class="tlbtn${l.followed === true ? " on" : ""}" data-logok="${l.id}" aria-pressed="${l.followed === true}">Dodržel</button><button type="button" class="tlbtn${l.followed === false ? " on no" : ""}" data-logno="${l.id}" aria-pressed="${l.followed === false}">Ne</button></div></li>`).join("") : `<li class="empty">Sem se ukládají rady trenéra. Označ, jestli jsi je dodržel. Trenér pak ví, co funguje.</li>`;
+  }
+  function renderCoachWeek(mon) {
+    const wr = coachData().weekly[mon];
+    $("tcWeekBtn").textContent = wr ? "Nový rozbor od trenéra" : "Rozbor týdne od trenéra";
+    $("tcWeekBtn").classList.toggle("ghost", !!wr);
+    $("tcWeekOut").hidden = !wr;
+    if (wr) $("tcWeekOut").innerHTML = `<b>${esc(wr.head || "")}</b>${(wr.good || []).length ? `<p class="tgood">${wr.good.map(esc).join("<br>")}</p>` : ""}${(wr.bad || []).length ? `<p class="tbad">${wr.bad.map(esc).join("<br>")}</p>` : ""}${wr.focus ? `<p><b>Hlavní věc:</b> ${esc(wr.focus)}</p>` : ""}${wr.next ? `<p><b>Další týden:</b> ${esc(wr.next).replace(/\n/g, "<br>")}</p>` : ""}`;
   }
   function renderRunThread(k) {
     const box = $("rlAnswer"); if (!box) return;
@@ -2263,8 +2296,6 @@
     out.push({ id: "food", done: d.kcal != null && d.kcal >= s.kcalTarget && (!pt || (d.protein != null && d.protein >= pt)), t: "Sníst " + nf0.format(s.kcalTarget) + " kcal" + (pt ? " a " + pt + " g bílkovin" : ""),
       s: d.kcal != null ? "zatím " + nf0.format(d.kcal) + " kcal" + (d.protein != null ? " · " + nf0.format(d.protein) + " g" : "") : miss > 150 ? "včera chybělo " + nf0.format(miss) + " kcal, přidej jídlo navíc" : "zapisuj jídla během dne" });
     weeklyFor(k).forEach(h => { const n = weeklyCount(h, k); if (n < h.perWeek || (d.habits || {})[h.k]) out.push({ done: !!(d.habits || {})[h.k], t: h.t, s: n + "/" + h.perWeek + " tento týden" }); });
-    const wg = (s.weekGoals || {})[mondayOf(k)];
-    if (wg) { const gp = goalProgress(wg, mondayOf(k)); out.unshift({ done: gp ? gp.n >= gp.of : null, t: "Cíl týdne: " + goalText(wg), s: gp ? gp.n + "/" + gp.of + " splněno" : "tvůj cíl na tento týden" }); }
     const lb = bedMin(d.bed), bp = bedPlan(addDays(k, 1));
     if (bp != null) out.push({ done: null, t: "Do postele do " + fmtMin(bp), s: "Budík " + wakeOn(addDays(k, 1)) + " → " + fmtH0(state.settings.sleepTarget || 7) + " h spánku. Mobil pryč v " + fmtMin(bp - 60) + "." + (lb != null && lb > sleepLimit(k) ? " Včera jsi usnul v " + fmtMin(lb) + "." : "") });
     else out.push({ done: null, t: "Do postele do 23:30", s: lb != null && lb > SLEEP_WIN[1] ? "Včera jsi usnul v " + fmtMin(lb) + ". Mobil pryč v 21:00." : "Mobil pryč v 21:00." });
@@ -2314,8 +2345,8 @@
     if (weak) probs.push({ id: "habit-" + weak.h.k, lvl: "bad", t: (weak.h.s || weak.h.t) + ": " + weak.n + "/" + weak.of + " za 14 dní", s: "Tvoje nejslabší místo. Dnes ho dej jako první." });
     const left = 7 - ((parseKey(k).getDay() + 6) % 7); // zbývající dny týdne včetně dneška
     weeklyFor(k).forEach(h => { const n = weeklyCount(h, k), need = h.perWeek - n; if (need > 0 && need >= left) probs.push({ id: "week-" + h.k, lvl: need > left ? "bad" : "warn", t: h.t + ": " + n + "/" + h.perWeek, s: need > left ? "Tento týden už to nedáš. Příští týden začni hned v pondělí." : "Zbývá " + left + " " + dni(left) + " a potřebuješ " + need + "×. Bez výmluv." }); });
-    const wg = (s.weekGoals || {})[mondayOf(k)], gp = goalProgress(wg, mondayOf(k));
-    if (gp && gp.n < gp.of && gp.of - gp.n >= gp.left) probs.push({ id: "goal-" + mondayOf(k), lvl: gp.of - gp.n > gp.left ? "bad" : "warn", t: "Cíl týdne v ohrožení: " + gp.n + "/" + gp.of, s: gp.of - gp.n > gp.left ? "Tento týden už ho nedáš. V neděli si dej realističtější." : "Už nemáš rezervu. Každý zbývající den se počítá." });
+    wgList(mondayOf(k)).forEach((wg, i) => { const w = wgState(wg, mondayOf(k)), gp = w.gp;
+      if (gp && w.risk) probs.push({ id: "goal-" + mondayOf(k) + "-" + i, lvl: w.lost ? "bad" : "warn", t: goalText(wg) + ": " + gp.n + "/" + gp.of, s: w.lost ? "Tento týden už to nedáš. V neděli si dej realističtější." : "Už nemáš rezervu. Každý zbývající den se počítá." }); });
     // disciplína: 2 dny po sobě skluz, skóre padá
     const m1 = missedOn(addDays(k, -1)), m2 = missedOn(addDays(k, -2));
     if (m1 && m2 && m1.bad && m2.bad) probs.push({ id: "slip-" + k, lvl: "bad", t: "2 dny po sobě skluz", s: "Dnes jedna věc: " + (planOf(k).optional || pauseOf(k) ? "všechny návyky" : planName(planOf(k))) + ". Nic víc, jen to dotáhni." });
@@ -2435,7 +2466,97 @@
   }
 
 
-  // ---------- BILANCE TÝDNE + cíl na týden (settings.weekGoals[pondělí]) ----------
+  // ================= SYSTÉM: oblasti života, 3 věci na týden, souboj měsíce =================
+  const areas = () => (state.settings.areas || []).filter(a => a && a.name).slice(0, 4);
+  const areaOf = g => g && g.area ? areas().find(a => a.id === g.area) || null : null;
+  // 3 věci na týden: settings.weekGoals[pondělí] = [{type: habit|kcal|bed|text, k, n, t, done}] (staré = 1 objekt)
+  const wgList = mon => { const g = (state.settings.weekGoals || {})[mon]; return !g ? [] : (Array.isArray(g) ? g : [g]).filter(Boolean).slice(0, 3); };
+  function wgState(g, mon) {
+    const gp = goalProgress(g, mon);
+    return gp ? { done: gp.n >= gp.of, txt: gp.n + "/" + gp.of, lost: gp.of - gp.n > gp.left, risk: gp.n < gp.of && gp.of - gp.n >= gp.left, gp } : { done: !!g.done, txt: g.done ? "hotovo" : "", manual: true };
+  }
+  function wkHtml(mon, tap) {
+    return `<ul class="wk3">` + wgList(mon).map((g, i) => { const w = wgState(g, mon);
+      return `<li class="${w.done ? "on" : w.lost ? "lost" : ""}">${w.manual && tap ? `<button type="button" class="wkchk" data-wgdone="${i}" aria-pressed="${w.done}" aria-label="Hotovo">${w.done ? "✓" : ""}</button>` : `<span class="wkchk">${w.done ? "✓" : ""}</span>`}<span class="wkt">${esc(goalText(g))}</span><small>${w.manual && !w.done && tap ? "klepni, až to dáš" : w.txt}</small></li>`; }).join("") + `</ul>`;
+  }
+  function wgToggle(mon, i) {
+    const list = wgList(mon).map((g, j) => j === i ? { ...g, done: !g.done } : g);
+    saveSettingsPatch({ weekGoals: { ...(state.settings.weekGoals || {}), [mon]: list } }, list[i] && list[i].done ? "Hotovo ✓" : null);
+  }
+  // souboj měsíce: ty teď vs. ty minulý měsíc (3 čísla, appka je vybere sama, jde je prohodit)
+  const DUEL = { tr: "Tréninky", km: "Km naběháno", sl: "Dobré noci", d80: "Dny 80+", kc: "Dny s kaloriemi" };
+  function duelVal(id, k) {
+    if (id === "tr") return trainDone(k) && !pauseOf(k) ? 1 : 0;
+    if (id === "km") return logsOf(k).reduce((a, x) => a + (x.l.km || 0), 0);
+    if (id === "sl") return sleepSt(k) === "done" ? 1 : 0;
+    if (id === "d80") return (dayMeters(k) ?? 0) >= 80 ? 1 : 0;
+    const d = state.days[k] || {}; return d.kcal != null && d.kcal >= state.settings.kcalTarget ? 1 : 0;
+  }
+  const ymPrev = ym => { const d = parseKey(ym + "-01"); d.setMonth(d.getMonth() - 1); return toKey(d).slice(0, 7); };
+  const ymDays = ym => new Date(Number(ym.slice(0, 4)), Number(ym.slice(5, 7)), 0).getDate();
+  const ymName = ym => MONTHS_CS[Number(ym.slice(5, 7)) - 1];
+  const ymIn = ym => ["lednu", "únoru", "březnu", "dubnu", "květnu", "červnu", "červenci", "srpnu", "září", "říjnu", "listopadu", "prosinci"][Number(ym.slice(5, 7)) - 1];
+  function duelSum(id, ym, upto) {
+    const tk = todayKey(), first = firstDay(); let v = 0;
+    for (let i = 1; i <= Math.min(ymDays(ym), upto); i++) { const k = ym + "-" + pad2(i); if (k > tk) break; if (first && k < first) continue; v += duelVal(id, k); }
+    return Math.round(v * 10) / 10;
+  }
+  function duelIds(ym) {
+    const sv = (state.settings.duels || {})[ym]; if (sv && sv.length === 3) return sv;
+    const pv = ymPrev(ym), ids = Object.keys(DUEL), has = ids.filter(id => duelSum(id, pv, 31) > 0);
+    return has.concat(ids.filter(x => !has.includes(x))).slice(0, 3);
+  }
+  const hasMonth = ym => { const f = firstDay(); return !!f && f <= ym + "-" + pad2(ymDays(ym)); };
+  function duel(k) {
+    const ym = k.slice(0, 7), pv = ymPrev(ym); if (!hasMonth(pv)) return null;
+    const day = Number(k.slice(8)), last = day >= ymDays(ym);
+    const rows = duelIds(ym).map(id => { const now = duelSum(id, ym, day), same = duelSum(id, pv, day), tot = duelSum(id, pv, 31), ref = last ? tot : same; return { id, n: DUEL[id], now, same, tot, r: now > ref + 0.05 ? 1 : now < ref - 0.05 ? -1 : 0 }; });
+    if (!rows.some(r => r.tot > 0)) return null; // minulý měsíc bez čísel → není s kým soupeřit
+    return { ym, name: ymName(ym), rows, w: rows.filter(r => r.r > 0).length, l: rows.filter(r => r.r < 0).length, left: ymDays(ym) - day, last };
+  }
+  function duelResult(ym) { // výsledek uzavřeného měsíce
+    if (!hasMonth(ymPrev(ym))) return null;
+    const rows = duelIds(ym).map(id => { const a = duelSum(id, ym, 31), b = duelSum(id, ymPrev(ym), 31); return a > b + 0.05 ? 1 : a < b - 0.05 ? -1 : 0; });
+    return { ym, w: rows.filter(r => r > 0).length, l: rows.filter(r => r < 0).length };
+  }
+  const nfd = v => Number.isInteger(v) ? String(v) : nf1.format(v);
+  function duelHtml(du, full) {
+    const head = du.w > du.l ? "Vedeš" : du.w < du.l ? "Prohráváš" : "Zatím remíza";
+    const pr = full ? duelResult(ymPrev(du.ym)) : null;
+    return `<p class="dhead"><b>${head} ${du.w}:${du.l}</b>${du.left ? " · zbývá " + du.left + " " + dni(du.left) : " · poslední den"}</p>` +
+      du.rows.map(r => `<div class="drow ${r.r > 0 ? "good" : r.r < 0 ? "bad" : ""}"><span>${esc(r.n)}</span><b>${nfd(r.now)} <small>vs ${nfd(du.last ? r.tot : r.same)}</small></b>${full ? `<button type="button" class="linkbtn" data-dswap="${r.id}">Jiné</button>` : ""}</div>`).join("") +
+      `<p class="hint" style="margin:6px 0 0">Ty teď proti sobě v ${ymIn(ymPrev(du.ym))} ke ${du.last ? "konci měsíce" : "stejnému dni"}${full ? ". Minulý měsíc celkem: " + du.rows.map(r => esc(r.n.toLowerCase()) + " " + nfd(r.tot)).join(", ") : ""}.${pr ? " " + ymName(pr.ym)[0].toUpperCase() + ymName(pr.ym).slice(1) + ": " + (pr.w > pr.l ? "vyhrál" : pr.w < pr.l ? "prohrál" : "remíza") + " " + pr.w + ":" + pr.l + "." : ""}</p>`;
+  }
+  function duelSwap(id) {
+    const ym = todayKey().slice(0, 7), cur = duelIds(ym), all = Object.keys(DUEL);
+    const nx = all.slice(all.indexOf(id) + 1).concat(all).find(x => !cur.includes(x)); if (!nx) return;
+    saveSettingsPatch({ duels: { ...(state.settings.duels || {}), [ym]: cur.map(x => x === id ? nx : x) } });
+  }
+  // oblasti života (Můj směr) – upravují se v týdenní kontrole
+  function renderAreas() {
+    const ar = areas(), tk = todayKey(), live = goalLive(tk);
+    const box = $("rvAreas"); if (box.contains(document.activeElement) && document.activeElement.tagName === "INPUT") return;
+    if (state.arEdit || !ar.length) {
+      const rows = ar.concat(ar.length < 4 ? [{ id: "", name: "", year: "" }] : []);
+      box.innerHTML = `<p class="hint" style="margin:0 0 8px">3–4 oblasti života a ke každé jedna věta: kde chceš být za rok.</p>` + rows.map((a, i) => `<div class="arrow" data-ar="${esc(a.id)}"><input type="text" maxlength="30" placeholder="${["Tělo", "Byznys", "YouTube", "Hlava"][i] || "Oblast"}" value="${esc(a.name)}" data-an><input type="text" maxlength="120" placeholder="Za rok chci…" value="${esc(a.year || "")}" data-ay></div>`).join("") +
+        `<div class="row" style="margin-top:8px"><button type="button" class="btn sm" id="arSave">Uložit směr</button>${ar.length ? `<button type="button" class="btn ghost sm" id="arCancel">Zrušit</button>` : ""}</div>`;
+      return;
+    }
+    const free = live.filter(g => !areaOf(g));
+    box.innerHTML = ar.map(a => { const gs = live.filter(g => g.area === a.id);
+      return `<div class="area"><p class="aname"><b>${esc(a.name)}</b>${a.year ? `<small>${esc(a.year)}</small>` : ""}</p>${gs.length ? gs.map(g => goalRow(g, tk, true)).join("") : `<p class="hint" style="margin:4px 0 0">Zatím bez mise.</p>`}</div>`; }).join("") +
+      (free.length ? `<div class="area"><p class="aname"><b>Další mise</b></p>${free.map(g => goalRow(g, tk, true)).join("")}</div>` : "") +
+      `<div class="row" style="margin-top:8px"><button type="button" class="btn ghost sm" id="arEdit">Upravit oblasti</button><button type="button" class="btn ghost sm" id="arMise">Přidat misi</button></div>`;
+  }
+  function saveAreas() {
+    const old = areas(), list = [];
+    document.querySelectorAll("#rvAreas .arrow").forEach(r => { const name = r.querySelector("[data-an]").value.trim(), year = r.querySelector("[data-ay]").value.trim(); if (!name) return; list.push({ id: r.dataset.ar || "a" + Date.now().toString(36) + list.length, name: name.slice(0, 30), year: year.slice(0, 120) }); });
+    const ids = new Set(list.map(a => a.id)), goals = goalsAll().map(g => g.area && !ids.has(g.area) ? { ...g, area: null } : g);
+    state.arEdit = false; document.activeElement && document.activeElement.blur && document.activeElement.blur();
+    saveSettingsPatch({ areas: list.slice(0, 4), goals }, old.length ? "Směr upraven ✓" : "Směr uložen ✓");
+  }
+
+  // ---------- TÝDENNÍ KONTROLA (dřív Bilance): jak šel týden + trenér + mise + souboj + 3 věci na týden ----------
   const reviewWeekDefault = () => { const tk = todayKey(), wd = parseKey(tk).getDay(); return wd === 1 || wd === 2 ? addDays(mondayOf(tk), -7) : mondayOf(tk); };
   function goalText(g) {
     if (!g) return "";
@@ -2518,20 +2639,27 @@
     $("rvTitle").textContent = fmtShort(mon) + " – " + fmtShort(addDays(mon, 6)) + (cur && parseKey(tk).getDay() !== 0 ? " · zatím" : "");
     $("rvNext").disabled = mon >= mondayOf(tk);
     $("rvRows").innerHTML = reviewRows(st);
-    // cíl: hodnocení cíle tohoto týdne + nastavení cíle na další týden
-    const goals = state.settings.weekGoals || {}, had = goals[mon], hp = goalProgress(had, mon);
-    $("rvHad").innerHTML = had ? `<div class="rvgoal ${hp ? (hp.n >= hp.of ? "good" : "bad") : ""}"><span class="lbl">Cíl tohoto týdne</span><b>${esc(goalText(had))}</b><small>${hp ? (hp.n >= hp.of ? "Splněno " + hp.n + "/" + hp.of + ". Dobrá práce." : "Splněno " + hp.n + "/" + hp.of + (cur ? "." : ". Příště to dotáhni.")) : "vlastní cíl"}</small></div>` : "";
-    const target = cur && parseKey(tk).getDay() !== 0 ? mon : next, tg = goals[target];
+    // 3 věci tohoto týdne: jak dopadly
+    const had = wgList(mon), hn = had.filter(g => wgState(g, mon).done).length;
+    $("rvHad").hidden = !had.length;
+    $("rvHad").innerHTML = had.length ? `<div class="th"><p class="q">3 věci tohoto týdne</p><span class="status ${hn === had.length ? "good" : cur ? "none" : hn ? "warn" : "bad"}">${hn}/${had.length}</span></div>${wkHtml(mon, cur)}` : "";
+    renderCoachWeek(mon);
+    renderAreas();
+    const du = duel(tk); $("rvDuelCard").hidden = !du; if (du) { $("rvDuelT").textContent = "Souboj měsíce · " + du.name; $("rvDuel").innerHTML = duelHtml(du, true); }
+    // 3 věci na další týden (v týdnu po pondělí na tento)
+    const target = cur && parseKey(tk).getDay() !== 0 ? mon : next, tg = wgList(target), sug = goalSuggestions(st).filter(g => !tg.some(x => goalText(x) === goalText(g)));
     $("rvGoalWk").textContent = fmtShort(target) + " – " + fmtShort(addDays(target, 6));
-    $("rvGoal").innerHTML = (tg ? `<p class="rvset">Nastaveno: <b>${esc(goalText(tg))}</b></p>` : "") +
-      `<div class="rvsug">${goalSuggestions(st).map((g, i) => `<button type="button" class="btn ghost sm${tg && goalText(tg) === goalText(g) ? " on" : ""}" data-sug="${i}">${esc(goalText(g))}</button>`).join("")}</div>
-      <div class="rvown"><label class="sr" for="rvText">Vlastní cíl</label><input id="rvText" type="text" maxlength="80" placeholder="Nebo vlastní cíl, např. Dřep 3× týdně"><button type="button" class="btn sm" id="rvSave">Uložit</button></div>`;
-    state.rvSug = goalSuggestions(st); state.rvTarget = target;
+    $("rvGoal").innerHTML = (tg.length ? `<ul class="wk3 set">${tg.map((g, i) => `<li><span class="wkchk">${i + 1}</span><span class="wkt">${esc(goalText(g))}</span><button type="button" class="linkbtn" data-wgdel="${i}">Odebrat</button></li>`).join("")}</ul>` : "") +
+      (tg.length < 3 ? `<p class="hint" style="margin:4px 0 6px">${tg.length ? "Můžeš přidat ještě " + (3 - tg.length) + "." : "Vyber nebo napiš max 3 věci. Celý týden je uvidíš nahoře na Dnes."}</p><div class="rvsug">${sug.map((g, i) => `<button type="button" class="btn ghost sm" data-sug="${i}">${esc(goalText(g))}</button>`).join("")}</div>
+      <div class="rvown"><label class="sr" for="rvText">Vlastní věc</label><input id="rvText" type="text" maxlength="80" placeholder="Např. Natočit 1 video"><button type="button" class="btn sm" id="rvSave">Přidat</button></div>` : `<p class="hint" style="margin:6px 0 0">Máš 3 věci. Víc ne, ať je to ostré.</p>`);
+    state.rvSug = sug; state.rvTarget = target;
   }
-  function saveWeekGoal(g) {
+  function saveWeekGoal(g, del) {
     const goals = { ...(state.settings.weekGoals || {}) }, cut = addDays(mondayOf(todayKey()), -56);
     Object.keys(goals).forEach(k => { if (k < cut) delete goals[k]; });
-    goals[state.rvTarget] = g; saveSettingsPatch({ weekGoals: goals }, "Cíl na týden uložen ✓");
+    const list = wgList(state.rvTarget).slice();
+    if (del != null) list.splice(del, 1); else { if (list.length >= 3 || list.some(x => goalText(x) === goalText(g))) return; list.push(g); }
+    goals[state.rvTarget] = list; saveSettingsPatch({ weekGoals: goals }, del != null ? null : "Přidáno do týdne ✓");
   }
 
   // ---------- jídlo: Ø 7 dní proti cíli ----------
@@ -2911,7 +3039,7 @@ Na konec přidej tabulku mých posledních 10 běhů: datum, typ, km, čas, prů
     if (n) keys = keys.filter(k => k > addDays(tk, -n));
     const head = [
       "Ty vs. Ty – export dat (Marek). Rozeber mi trend váhy, kalorie, spánek, tréninky a návyky.",
-      `Cíle: váha ${s.targetWeight} kg (start ${s.startWeight ?? "?"} kg), ${s.kcalTarget} kcal/den, bílkoviny ${s.proteinPerKg || 2} g/kg, spánek ${s.sleepTarget} h, půlmaraton pod ${(s.hmGoal || "1:40:00").replace(/:00$/, "")} (${s.hmDate}). Objem: ideálně +0,25–0,5 kg/týden.` + (goalsAll().length ? " Cíle s termínem: " + goalsAll().map(g => goalName(g) + " do " + g.to).join(", ") + "." : ""),
+      `Cíle: váha ${s.targetWeight} kg (start ${s.startWeight ?? "?"} kg), ${s.kcalTarget} kcal/den, bílkoviny ${s.proteinPerKg || 2} g/kg, spánek ${s.sleepTarget} h, půlmaraton pod ${(s.hmGoal || "1:40:00").replace(/:00$/, "")} (${s.hmDate}). Objem: ideálně +0,25–0,5 kg/týden.` + (goalsAll().length ? " Mise: " + goalsAll().map(g => goalName(g) + " do " + g.to).join(", ") + "." : ""),
       "Plán: Po tempo/intervaly, Út nohy, St hrudník+biceps+břicho, Čt chill run (volitelně), Pá záda+ramena+triceps, So long run, Ne celý hořejšek.",
       "",
       "datum;den;vaha_kg;kcal;bilkoviny_g;sacharidy_g;tuky_g;spat;vstal;spanek_h;energie_1_5;trenink;splneno;mobil;hygiena;bez_gauce;zapis;budik;kreatin;hlavni_cviky;trenink_detail;jidla;poznamka"
@@ -3756,7 +3884,17 @@ Na konec přidej tabulku mých posledních 10 běhů: datum, typ, km, čas, prů
     $("rvNext").onclick = () => { const n = addDays(state.rvWeek || reviewWeekDefault(), 7); if (n <= mondayOf(todayKey())) { state.rvWeek = n; renderReview(); } };
     $("rvGoal").addEventListener("click", e => {
       const b = e.target.closest("[data-sug]"); if (b) { saveWeekGoal(state.rvSug[Number(b.dataset.sug)]); return; }
+      const dl = e.target.closest("[data-wgdel]"); if (dl) { saveWeekGoal(null, Number(dl.dataset.wgdel)); return; }
       if (e.target.closest("#rvSave")) { const t = $("rvText").value.trim(); if (!t) { $("rvText").focus(); return; } saveWeekGoal({ type: "text", t: t.slice(0, 80) }); }
+    });
+    $("rvGoal").addEventListener("keydown", e => { if (e.key === "Enter" && e.target.id === "rvText") { e.preventDefault(); $("rvSave").click(); } });
+    $("rvHad").addEventListener("click", e => { const b = e.target.closest("[data-wgdone]"); if (b) wgToggle(state.rvWeek || reviewWeekDefault(), Number(b.dataset.wgdone)); });
+    $("rvDuel").addEventListener("click", e => { const b = e.target.closest("[data-dswap]"); if (b) duelSwap(b.dataset.dswap); });
+    $("rvAreas").addEventListener("click", e => {
+      if (e.target.closest("#arSave")) saveAreas();
+      else if (e.target.closest("#arCancel")) { state.arEdit = false; renderAreas(); }
+      else if (e.target.closest("#arEdit")) { state.arEdit = true; renderAreas(); }
+      else if (e.target.closest("#arMise")) { show("settings"); const d = $("goalSet"); d.open = true; renderGoalSettings(); setTimeout(() => d.scrollIntoView({ block: "start", behavior: "smooth" }), 50); }
     });
     bindToday(); bindLifts(); bindWeekBox(); bindFood(); bindSettings(); bindRunProfile(); bindRunCoach(); bindMorningRun(); bindPlan(); bindPause(); bindGoals(); bindSleepPlan(); bindFolds(); bindBackup(); bindRpe(); bindCoachView();
     $("openPlan").onclick = () => openPlan("today"); $("openPlan2").onclick = () => openPlan("settings"); bindAuth(); bindNotes(); bindTasks(); bindCal(); bindClimb();
@@ -3775,6 +3913,7 @@ Na konec přidej tabulku mých posledních 10 běhů: datum, typ, km, čas, prů
       store.watchCoach(c => { state.coach = c; if (state.view === "coach" && !(document.activeElement && /^(INPUT|TEXTAREA)$/.test(document.activeElement.tagName) && document.activeElement.closest("#v-coach"))) renderCoachView(); });
       store.watchNotes(ns => { state.notes = ns; state.notesLoaded = true; seedKodex(); checkReminders(); if (state.view === "notes") renderNotes(); else if (state.view === "today") renderTaskBanner(); });
       store.watchDays(days => {
+        state.daysLoaded = true;
         const editing = state.view === "today" && document.activeElement && /^(INPUT|TEXTAREA)$/.test(document.activeElement.tagName);
         const pendingKey = saveTimer ? state.key : null;
         if (pendingKey) days[pendingKey] = state.days[pendingKey];

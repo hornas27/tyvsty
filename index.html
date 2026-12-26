@@ -786,6 +786,8 @@ details.histcard[open]>summary{margin-bottom:10px}
 .undobar[hidden]{display:none}
 /* pauza: nemoc / dovolená */
 .banner.pause{background:var(--card);border:1px solid var(--line);border-left:3px solid var(--warn)}
+.pzb{display:flex;gap:6px;flex:none}
+.visitbox p{margin:0 0 10px;font-weight:700}.visitbox p small{font-weight:400;color:var(--soft);display:block}
 .banner.pause b{display:block;font-size:15px}
 .banner.pause small{display:block;color:var(--soft);font-size:12.5px}
 #pauseTrain{display:flex;flex-direction:column;gap:8px}
@@ -1082,7 +1084,8 @@ details.setsec[open]>summary{margin-bottom:12px}
         <div id="coachWatchWrap"><p class="lbl" style="margin:14px 0 8px">Kouč hlídá</p><div class="cwatch" id="coachWatch"></div></div>
       </div>
       <div class="card goalcard" id="goalCard" hidden><div id="goalToday"></div></div>
-      <div class="banner pause" id="pauseBanner" hidden><span id="pauseTxt"></span><button type="button" class="btn sm" id="pauseEnd">Už jsem zdravý</button></div>
+      <div class="banner pause" id="pauseBanner" hidden><span id="pauseTxt"></span><span class="pzb"><button type="button" class="btn ghost sm" id="visitMore" hidden>+1 den</button><button type="button" class="btn sm" id="pauseEnd">Už jsem zdravý</button></span></div>
+      <div class="card visitbox" id="visitBox" hidden><p>Jak jsi dnes jedl? <small>Fotit nemusíš, stačí odhad.</small></p><div class="seg" role="group" aria-label="Jídlo odhadem"><button type="button" data-vf="malo" aria-pressed="false">Málo</button><button type="button" data-vf="normal" aria-pressed="false">Normálně</button><button type="button" data-vf="hodne" aria-pressed="false">Hodně</button></div></div>
       <div class="banner" id="sumBanner" hidden><span>Týdenní kontrola: 10 minut, jak šel týden a 3 věci na další.</span><button type="button" class="btn sm" id="sumBannerBtn">Otevřít</button></div>
       <div class="card" id="taskCard" hidden><div class="notes-head"><p class="sec-t" style="margin:0">Dnes v kalendáři</p><button type="button" class="linkbtn" id="taskOpen">Otevřít</button></div><ul class="tasklist" id="taskList"></ul></div>
 
@@ -1104,6 +1107,7 @@ details.setsec[open]>summary{margin-bottom:12px}
         <div id="pauseTrain" hidden></div>
         <div class="checks" id="trainBox"></div>
         <button type="button" class="btn ghost sm" id="openPlan" style="margin-top:10px">Upravit plán týdne</button>
+        <button type="button" class="btn ghost sm" id="visitStart" style="margin-top:10px">Návštěva / jsem pryč</button>
         <ol class="exl" id="exList" hidden></ol>
         <div id="rpeBox"></div>
         <div class="field" id="runField" hidden style="margin-top:12px"><p class="lbl" style="margin:0 0 6px">Plán běhu</p><div class="runplan" id="runPlanTxt"></div>
@@ -1540,10 +1544,10 @@ details.setsec[open]>summary{margin-bottom:12px}
       </details>
 
       <details class="card setsec" id="pauseCard" data-sec="pauza">
-        <summary><span><b>Pauza</b><small>nemoc nebo dovolená</small></span></summary>
+        <summary><span><b>Pauza</b><small>nemoc, dovolená nebo návštěva</small></span></summary>
         <div class="hint" style="margin:0 0 12px">Během pauzy se nic nepočítá jako vynechané, série návyků se nepřeruší a kouč přepne na jiný plán.</div>
         <div id="psNow" hidden></div>
-        <div class="seg" id="psType" role="group" aria-label="Typ pauzy"><button type="button" data-t="sick" aria-pressed="true">Nemoc</button><button type="button" data-t="vac" aria-pressed="false">Dovolená</button></div>
+        <div class="seg" id="psType" role="group" aria-label="Typ pauzy"><button type="button" data-t="sick" aria-pressed="true">Nemoc</button><button type="button" data-t="vac" aria-pressed="false">Dovolená</button><button type="button" data-t="visit" aria-pressed="false">Návštěva</button></div>
         <div class="psrow">
           <div class="field"><label for="psFrom">Od</label><input id="psFrom" type="date"></div>
           <div class="field" id="psToWrap"><label for="psTo">Do</label><input id="psTo" type="date"></div>
@@ -1619,7 +1623,7 @@ details.setsec[open]>summary{margin-bottom:12px}
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-<script src="app.js?v=56"></script>
-<script type="module" src="ai.js?v=26"></script>
+<script src="app.js?v=57"></script>
+<script type="module" src="ai.js?v=27"></script>
 </body>
 </html>

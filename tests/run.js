@@ -28,8 +28,8 @@ function serve(port, demo) {
   const all = fs.readdirSync(__dirname).filter(f => f.endsWith(".js") && f !== "run.js").map(f => f.slice(0, -3));
   const pick = process.argv.slice(2).length ? process.argv.slice(2) : all;
   const env = { ...process.env, OUT, DEMO_URL: "http://localhost:8766/", REAL_URL: "http://localhost:8767/", FAKE_NOW: "2026-11-15T12:00:00" };
-  let fails = 0;
-  for (const name of pick) {
+  let fails = 0; const queue = pick.slice(), jobs = Number(process.env.JOBS) || 4; // JOBS=1 = po jednom
+  const worker = async () => { for (let name; (name = queue.shift());) {
     const r = await new Promise(resolve => {
       const { spawn } = require("child_process");
       const c = spawn(process.execPath, [path.join(__dirname, name + ".js")], { env }); let out = "";
@@ -39,7 +39,8 @@ function serve(port, demo) {
     const ok = r.code === 0 && !errsBad; if (!ok) fails++;
     console.log((ok ? "PASS " : "FAIL ") + name);
     if (!ok || process.env.VERBOSE) console.log(r.out.split("\n").map(l => "   " + l).join("\n"));
-  }
+  } };
+  await Promise.all(Array.from({ length: jobs }, worker));
   servers.forEach(s => s.close());
   console.log(fails ? fails + " scénářů selhalo" : "Vše prošlo. Výstupy (screenshoty, PDF) jsou v tests/out/.");
   process.exit(fails ? 1 : 0);

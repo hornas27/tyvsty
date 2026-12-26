@@ -51,15 +51,19 @@
   // trénink dne: podle dne v týdnu, nebo prohozený s jiným dnem téhož týdne (day.plan = číslo dne, jehož trénink se dělá)
   const planKey = k => { const p = (state.days[k] || {}).plan; return p != null && PLAN[p] ? Number(p) : parseKey(k).getDay(); };
   const planOf = k => PLAN[planKey(k)];
-  // ---------- pauzy: nemoc / dovolená (settings.pauses = [{id, type: "sick"|"vac", from, to|null, perWeek}]) ----------
+  // ---------- pauzy: nemoc / dovolená / návštěva (settings.pauses = [{id, type: "sick"|"vac"|"visit", from, to|null, perWeek}]) ----------
   const pausesAll = () => Array.isArray(state.settings.pauses) ? state.settings.pauses : [];
   const pauseOf = k => pausesAll().find(p => k >= p.from && (!p.to || k <= p.to)) || null;
   const isVac = k => (pauseOf(k) || {}).type === "vac";
   const isSick = k => (pauseOf(k) || {}).type === "sick";
-  const PAUSE_NAME = { sick: "Nemoc", vac: "Dovolená" };
+  // návštěva: jsem pryč nebo je někdo u nás – den se nehodnotí, ale trénink i zápis zůstávají normálně k dispozici
+  const isVisit = k => (pauseOf(k) || {}).type === "visit";
+  const PAUSE_NAME = { sick: "Nemoc", vac: "Dovolená", visit: "Návštěva" };
+  // jídlo z návštěvy je zapsané jen zčásti → do průměrů a varování nejde
+  const foodDay = k => { const d = state.days[k] || {}; return isVisit(k) ? { ...d, kcal: null, protein: null } : d; };
   // 3 dny po nemoci = návrat (80 % vah, lehké běhy); 2 dny po dovolené = vítej zpět
   const backFrom = (k, type, days) => pausesAll().find(p => p.type === type && p.to && k > p.to && k <= addDays(p.to, days)) || null;
-  const recentPause = (k, days) => pausesAll().some(p => p.from <= k && (!p.to || p.to >= addDays(k, -days)));
+  const recentPause = (k, days) => pausesAll().some(p => p.from <= k && (!p.to || p.to >= addDays(k, p.type === "visit" ? -1 : -days)));
   const DEFAULT_SETTINGS = { startWeight: null, startDate: null, targetWeight: 95, kcalTarget: 4000, sleepTarget: 7, hmDate: "2027-06-30", proteinPerKg: 2 };
   const DAYS_CS = ["neděle", "pondělí", "úterý", "středa", "čtvrtek", "pátek", "sobota"];
   const DAYS_SHORT = ["Ne", "Po", "Út", "St", "Čt", "Pá", "So"];
@@ -225,7 +229,7 @@
     $("goToday").hidden = k === tk;
     if (state.formKey !== k) fillForm();
 
-    const d = currentDay(), p = planOf(k), pz = pauseOf(k);
+    const d = currentDay(), p = planOf(k), pz = isVisit(k) ? null : pauseOf(k);
     renderPauseBanner(k);
     const inPause = renderPauseTrain(k, d);
     const pill = `<span class="pill ${p.optional ? "opt" : p.type}">${p.optional ? "volitelně" : p.type === "gym" ? "gym" : "běh"}</span>`;
@@ -802,7 +806,7 @@
     const gym = []; for (let i = -3; i <= PLAN_AHEAD_DAYS; i++) { const k = addDays(tk, i), p = planOf(k); if (p.type === "gym") gym.push({ datum: k, den: DAYS_SHORT[parseKey(k).getDay()], co: p.label }); }
     const r = readiness(tk);
     for (let i = 7; i >= 0; i--) { const m = addDays(mondayOf(tk), -7 * i), w = runWeekKm(m); if (w.n) weeks[m] = { km_celkem: w.km, z_toho_ranni_km: w.mkm, behu: w.n }; }
-    return { profile: s.runProfile || "", data: { dnes: tk, cil_pulmaraton: s.hmDate || null, trat_zavodu: s.hmCourse || null, plan_do_zavodu: (rp => rp ? rp.map(w => ({ tyden_od: w.mon, typ: w.type, km_hlavni_behy: w.km, nejdelsi_beh_km: w.long, poznamka: w.type === "závod" ? "km bez závodu" : undefined })) : null)(racePlan(tk)), vaha: lastWeight(), pripravenost_dnes: r ? r.score + "/100 – " + r.why : null, faze_pripravy: (ph => ph ? { faze: ph.name, do_zavodu_dni: ph.days, cil_behu: ph.goal, gym: ph.gym, kvalitnich_behu_tydne_max: ph.q || 1 } : null)(racePhase(tk)), zatez_po_tydnech: [3, 2, 1, 0].map(i => { const m = addDays(mondayOf(tk), -7 * i), w = weekLoad(m, tk); return { tyden: m, gym: w.gym, beh: w.run }; }), zatez_pomer_7_28: (lr => lr ? Math.round(lr.r * 100) / 100 : null)(loadRatio(tk)), pauzy: pausesAll().filter(p => !p.to || p.to >= addDays(tk, -60)).map(p => ({ typ: PAUSE_NAME[p.type], od: p.from, do: p.to || "trvá" })), beh_km_po_tydnech: weeks, ranni_behy: "Ranní běhy (návyk) jsou od 7. 12. 2026 zrušené. Starší zapsané ranní běhy jsou v historii a počítají se do zátěže.", stav: coachState(tk), pamet_trenera: coachData().mem.map(m => m.t), denik_rad: coachData().log.slice(-15).map(l => ({ datum: l.day, rada: l.text, dodrzel: l.followed == null ? "nevím" : l.followed ? "ano" : "ne" })), behy: runs, regenerace: recovery, gym_dny: gym, ...extra } };
+    return { profile: s.runProfile || "", data: { dnes: tk, cil_pulmaraton: s.hmDate || null, trat_zavodu: s.hmCourse || null, plan_do_zavodu: (rp => rp ? rp.map(w => ({ tyden_od: w.mon, typ: w.type, km_hlavni_behy: w.km, nejdelsi_beh_km: w.long, poznamka: w.type === "závod" ? "km bez závodu" : undefined })) : null)(racePlan(tk)), vaha: lastWeight(), pripravenost_dnes: r ? r.score + "/100 – " + r.why : null, faze_pripravy: (ph => ph ? { faze: ph.name, do_zavodu_dni: ph.days, cil_behu: ph.goal, gym: ph.gym, kvalitnich_behu_tydne_max: ph.q || 1 } : null)(racePhase(tk)), zatez_po_tydnech: [3, 2, 1, 0].map(i => { const m = addDays(mondayOf(tk), -7 * i), w = weekLoad(m, tk); return { tyden: m, gym: w.gym, beh: w.run }; }), zatez_pomer_7_28: (lr => lr ? Math.round(lr.r * 100) / 100 : null)(loadRatio(tk)), pauzy: pausesAll().filter(p => !p.to || p.to >= addDays(tk, -60)).map(p => ({ typ: PAUSE_NAME[p.type], od: p.from, do: p.to || "trvá", ...(p.type === "visit" ? { jidlo_odhadem: Object.keys(state.days).filter(x => x >= p.from && x <= p.to && state.days[x].visitFood).map(x => x + " " + VISIT_FOOD[state.days[x].visitFood]).join(", ") || undefined } : {}) })), beh_km_po_tydnech: weeks, ranni_behy: "Ranní běhy (návyk) jsou od 7. 12. 2026 zrušené. Starší zapsané ranní běhy jsou v historii a počítají se do zátěže.", stav: coachState(tk), pamet_trenera: coachData().mem.map(m => m.t), denik_rad: coachData().log.slice(-15).map(l => ({ datum: l.day, rada: l.text, dodrzel: l.followed == null ? "nevím" : l.followed ? "ano" : "ne" })), behy: runs, regenerace: recovery, gym_dny: gym, ...extra } };
   }
   // návrh týdne → náhled v okně „Běhy na týden“ → Rozložit do dní
   async function coachPlanWeek() {
@@ -836,7 +840,7 @@
   }
   function renderRunLog(k) {
     const d = state.days[k] || {}, p = planOf(k), l = d.runLog || {};
-    const pz = pauseOf(k);
+    const pz = isVisit(k) ? null : pauseOf(k);
     const show = k <= todayKey() && (pz ? pz.type === "vac" && d.vacTrain === "beh" && d.training : p.type === "run" || !!runLogOut(l));
     $("runLog").hidden = !show; if (!show) return;
     $("rlFeel").innerHTML = [1, 2, 3, 4, 5].map(n => `<button type="button" class="en${l.feel === n ? " on" : ""}" data-feel="${n}" aria-pressed="${l.feel === n}">${n}</button>`).join("");
@@ -949,7 +953,7 @@
       paces: { E: [paceAtPct(v, 0.70), paceAtPct(v, 0.62)], M: predictSec(v, 42.195) / 42.195, HM: hm / HM_KM, T: paceAtPct(v, 0.88), I: paceAtPct(v, 0.98) } };
   }
   // zátěž: kondice (42 dní) a únava (7 dní) z RPE × minut; gym bez hodnocení = RPE 6
-  const loadOf = k => { const d = state.days[k] || {}, l = dayLoad(k).total; return l + (d.training && !d.rpe && planOf(k).type === "gym" && !pauseOf(k) ? 6 * trainMin(k) : 0); };
+  const loadOf = k => { const d = state.days[k] || {}, l = dayLoad(k).total; return l + (d.training && !d.rpe && planOf(k).type === "gym" && (!pauseOf(k) || isVisit(k)) ? 6 * trainMin(k) : 0); };
   function loadModel(k) {
     let n = 0, ctlWeek = null; const a = 1 - Math.exp(-1 / 42), b = 1 - Math.exp(-1 / 7), first = firstDay();
     if (!first) return null;
@@ -988,7 +992,7 @@
     const weeks = [7, 6, 5, 4, 3, 2, 1, 0].map(i => { const m = addDays(mon, -7 * i), w = runWeekKm(m, k); return { m, km: w.km, n: w.n }; });
     const longest = runsBetween(addDays(k, -13), k).reduce((a, x) => Math.max(a, x.l.km || 0), 0);
     const ks7 = [0, 1, 2, 3, 4, 5, 6].map(i => addDays(k, -i)), dd = ks7.map(x => state.days[x] || {});
-    const sl = dd.map(d => sleepHours(d.bed, d.wake)).filter(v => v != null), kc = dd.filter(d => d.kcal != null), pr = dd.filter(d => d.protein != null);
+    const sl = dd.map(d => sleepHours(d.bed, d.wake)).filter(v => v != null), fd = ks7.map(foodDay), kc = fd.filter(d => d.kcal != null), pr = fd.filter(d => d.protein != null);
     return { k, fit, lm, aer, eh, str, weeks, longest, ratio: loadRatio(k), phase: racePhase(k), ready: readiness(k),
       body: { w: avg7(k) ?? lastWeight(), rate: rateAt(k), kcal: kc.length ? Math.round(avg(kc.map(d => d.kcal))) : null, kcalT: s.kcalTarget, prot: pr.length ? Math.round(avg(pr.map(d => d.protein))) : null, protT: proteinTarget() },
       sleep: { h: sl.length ? avg(sl) : null, n: sl.length, ok: ks7.filter(x => sleepSt(x) === "done").length, target: s.sleepTarget || 7 },
@@ -1517,23 +1521,30 @@
   const VAC_TYPES = [["gym", "Posilovna"], ["doma", "Doma"], ["beh", "Běh"], ["chuze", "Chůze"], ["sport", "Jiný sport"]];
   function vacWeekCount(k) { const mon = mondayOf(k); let n = 0; for (let i = 0; i < 7; i++) { const x = addDays(mon, i); if (isVac(x) && (state.days[x] || {}).training) n++; } return n; }
   function renderPauseBanner(k) {
-    const p = pauseOf(k), b = $("pauseBanner");
+    const p = pauseOf(k), b = $("pauseBanner"), v = !!p && p.type === "visit";
+    $("visitStart").hidden = !!p || k < addDays(todayKey(), -1);
+    $("visitBox").hidden = !v; $("visitMore").hidden = !v || !p.to || !!pauseOf(addDays(p.to, 1));
+    if (v) { const f = currentDay().visitFood; $("visitBox").querySelectorAll("[data-vf]").forEach(x => x.setAttribute("aria-pressed", x.dataset.vf === f)); }
     if (!p) { b.hidden = true; return; }
     b.hidden = false;
     const n = daysBetween(p.from, k) + 1;
     $("pauseTxt").innerHTML = p.type === "sick" ? `<b>Nemoc · den ${n}</b><small>Žádný trénink, série se nepřeruší. Uzdrav se.</small>`
+      : v ? `<b>Návštěva${p.to && p.to > k ? " do " + fmtShort(p.to) : ""}</b><small>Den se nehodnotí a série se nepřeruší. Co stihneš, to zapiš.</small>`
       : `<b>Dovolená${p.to ? " do " + fmtShort(p.to) : ""}</b><small>Trénink cokoli ${vacWeekCount(k)}/${p.perWeek || 3} tento týden · série se nepřeruší</small>`;
-    $("pauseEnd").textContent = p.type === "sick" ? "Už jsem zdravý" : "Ukončit dovolenou";
-    $("pauseEnd").hidden = k !== todayKey();
+    $("pauseEnd").textContent = p.type === "sick" ? "Už jsem zdravý" : v ? (p.from >= k ? "Zrušit" : "Ukončit") : "Ukončit dovolenou";
+    $("pauseEnd").hidden = !v && k !== todayKey();
   }
-  function endPause(p) {
-    const tk = todayKey(), list = pausesAll().slice(), i = list.findIndex(x => x.id === p.id); if (i < 0) return;
+  // návštěva jedním klepnutím: jen tenhle den, „+1 den“ ji prodlouží
+  function startVisit(k) { if (!pauseOf(k)) saveSettingsPatch({ pauses: pausesAll().concat({ id: "p" + Date.now().toString(36), type: "visit", from: k, to: k, perWeek: null }) }, "Návštěva zapnutá. V klidu si to užij."); }
+  function extendVisit(p) { const to = addDays(p.to, 1); if (!pauseOf(to)) saveSettingsPatch({ pauses: pausesAll().map(x => x.id === p.id ? { ...x, to } : x) }, "Návštěva do " + fmtShort(to)); }
+  function endPause(p, tk = todayKey()) {
+    const list = pausesAll().slice(), i = list.findIndex(x => x.id === p.id); if (i < 0) return;
     if (p.from >= tk) list.splice(i, 1); else list[i] = { ...p, to: addDays(tk, -1) };
-    saveSettingsPatch({ pauses: list }, p.type === "sick" ? "Vítej zpět! Prvních pár dní lehčeji." : "Dovolená ukončena. Vítej zpět!");
+    saveSettingsPatch({ pauses: list }, p.type === "sick" ? "Vítej zpět! Prvních pár dní lehčeji." : p.type === "visit" ? "Návštěva ukončena. Jedeme dál!" : "Dovolená ukončena. Vítej zpět!");
   }
   function renderPauseTrain(k, d) {
     const p = pauseOf(k), box = $("pauseTrain");
-    if (!p) { box.hidden = true; return false; }
+    if (!p || p.type === "visit") { box.hidden = true; return false; }
     box.hidden = false;
     if (p.type === "sick") {
       box.innerHTML = `<p class="pt-h">Dnes žádný trénink</p><p class="pt-s">Jaké máš příznaky?</p>
@@ -1552,13 +1563,16 @@
     $("psNow").hidden = !cur;
     const type = state.psType || "sick";
     document.querySelectorAll("#psType button").forEach(b => b.setAttribute("aria-pressed", b.dataset.t === type));
-    $("psToWrap").querySelector("label").textContent = type === "sick" ? "Do (nepovinné)" : "Do";
+    $("psToWrap").querySelector("label").textContent = type === "sick" ? "Do (nepovinné)" : type === "visit" ? "Do (prázdné = 1 den)" : "Do";
     $("psPerWrap").hidden = type !== "vac";
     if (!$("psFrom").value) $("psFrom").value = tk;
     $("psList").innerHTML = list.length ? list.slice(0, 6).map(p => `<li><span>${PAUSE_NAME[p.type]} · ${fmtShort(p.from)} – ${p.to ? fmtShort(p.to) : "teď"}</span><button type="button" class="linkbtn del${state.psArm === p.id ? " armed" : ""}" data-psdel="${p.id}">${state.psArm === p.id ? "Opravdu smazat?" : "Smazat"}</button></li>`).join("") : `<li class="empty">Zatím žádná pauza.</li>`;
   }
   function bindPause() {
-    $("pauseEnd").onclick = () => { const p = pauseOf(todayKey()); if (p) endPause(p); };
+    $("pauseEnd").onclick = () => { const k = state.key, p = pauseOf(k); if (p) endPause(p, p.type === "visit" ? k : todayKey()); };
+    $("visitStart").onclick = () => startVisit(state.key);
+    $("visitMore").onclick = () => { const p = pauseOf(state.key); if (p && p.type === "visit") extendVisit(p); };
+    $("visitBox").addEventListener("click", e => { const b = e.target.closest("[data-vf]"); if (!b) return; patchDay({ visitFood: currentDay().visitFood === b.dataset.vf ? null : b.dataset.vf }, true); renderToday(); });
     $("pauseTrain").addEventListener("click", e => {
       const s = e.target.closest("[data-sick]"), v = e.target.closest("[data-vac]"), d = currentDay();
       if (s) { patchDay({ sick: d.sick === s.dataset.sick ? null : s.dataset.sick }, true); renderToday(); }
@@ -1566,14 +1580,14 @@
     });
     $("psType").addEventListener("click", e => { const b = e.target.closest("[data-t]"); if (!b) return; state.psType = b.dataset.t; renderPauseSettings(); });
     $("psSave").onclick = () => {
-      const type = state.psType || "sick", from = $("psFrom").value || todayKey(), to = $("psTo").value || null;
+      const type = state.psType || "sick", from = $("psFrom").value || todayKey(), to = $("psTo").value || (type === "visit" ? from : null);
       if (type === "vac" && !to) { $("psMsg").textContent = "U dovolené vyplň, do kdy."; return; }
       if (to && to < from) { $("psMsg").textContent = "Konec je před začátkem."; return; }
       const clash = pausesAll().find(p => from <= (p.to || "9999") && (to || "9999") >= p.from);
       if (clash) { $("psMsg").textContent = "Překrývá se s pauzou " + PAUSE_NAME[clash.type] + " od " + fmtShort(clash.from) + " Nejdřív ji ukonči nebo smaž."; return; }
       const p = { id: "p" + Date.now().toString(36), type, from, to, perWeek: type === "vac" ? Number($("psPer").value) || 3 : null };
       $("psMsg").textContent = ""; $("psTo").value = "";
-      saveSettingsPatch({ pauses: pausesAll().concat(p) }, type === "sick" ? "Režim nemoc zapnutý. Uzdrav se!" : "Dovolená nastavená ✓");
+      saveSettingsPatch({ pauses: pausesAll().concat(p) }, type === "sick" ? "Režim nemoc zapnutý. Uzdrav se!" : type === "visit" ? "Návštěva nastavená ✓" : "Dovolená nastavená ✓");
     };
     $("pauseCard").addEventListener("click", e => {
       const en = e.target.closest("[data-psend]"); if (en) { const p = pausesAll().find(x => x.id === en.dataset.psend); if (p) endPause(p); return; }
@@ -1595,7 +1609,7 @@
     const h = sleepHours(d.bed, d.wake);
     set("rano", ["Ráno", [d.weight != null && nf1.format(d.weight) + " kg", h != null && "spánek " + fmtHM(h), d.energy && "energie " + d.energy + "/5"].filter(Boolean).join(" · ")], d.weight != null && !!d.bed && !!d.wake && !!d.energy);
     let tt = planName(p);
-    if (pauseOf(k)) tt = PAUSE_NAME[pauseOf(k).type];
+    if (pauseOf(k) && !isVisit(k)) tt = PAUSE_NAME[pauseOf(k).type];
     else if (p.type === "gym") { const ids = exIdsFor(k), n = ids.filter(id => (((d.lifts || {})[id]) || {}).w != null).length; tt += " · " + n + "/" + ids.length + " cviků zapsáno"; }
     else { const l = runOf(k); if (l) tt += " · " + [l.km && nf1.format(l.km) + " km", fmtDur(l.sec)].filter(Boolean).join(" · "); }
     if (d.rpe) tt += " · náročnost " + d.rpe + "/10";
@@ -2251,7 +2265,7 @@
     $("kChart").innerHTML = barChart(last14.map(k => ({ k, v: (state.days[k] || {}).kcal ?? null })), s.kcalTarget, v => nf0.format(v), "kcal", $("kChart").clientWidth);
     const pt = proteinTarget() || 160;
     $("pChart").innerHTML = barChart(last14.map(k => ({ k, v: (state.days[k] || {}).protein ?? null })), pt, v => nf0.format(v), "g", $("pChart").clientWidth);
-    const k7 = [], p7 = []; for (let i = 0; i < 7; i++) { const d = state.days[addDays(tk, -i)] || {}; if (d.kcal != null) k7.push(d.kcal); if (d.protein != null) p7.push(d.protein); }
+    const k7 = [], p7 = []; for (let i = 0; i < 7; i++) { const d = foodDay(addDays(tk, -i)); if (d.kcal != null) k7.push(d.kcal); if (d.protein != null) p7.push(d.protein); }
     $("kAvg").textContent = k7.length ? "Ø 7 dní: " + nf0.format(avg(k7)) + " kcal (cíl " + nf0.format(s.kcalTarget) + ")" : "";
     $("pAvg").textContent = p7.length ? "Ø 7 dní: " + nf0.format(avg(p7)) + " g (cíl " + pt + " g = " + nf1.format(s.proteinPerKg || 2) + " g/kg)" : "Cíl " + pt + " g = " + nf1.format(s.proteinPerKg || 2) + " g/kg";
     $("sChart").innerHTML = sleepTimeline(tk, $("sChart").clientWidth);
@@ -2294,7 +2308,7 @@
     const pz = pauseOf(k);
     if (pz && pz.type === "sick") return sickPlan(k);
     const d = state.days[k] || {}, s = state.settings, p = planOf(k), pt = proteinTarget(), out = [];
-    if (pz) return vacPlan(k, pz);
+    if (pz) return pz.type === "visit" ? visitPlan(k) : vacPlan(k, pz);
     const ym = k === todayKey() ? missedOn(addDays(k, -1)) : null;
     if (ym) {
       ym.habits.slice(0, 2).forEach(h => out.push({ id: "n2", done: !!(d.habits || {})[h.k], t: "Nikdy 2× po sobě: " + (h.s || h.t), s: "včera vynecháno, dnes ho dej jako první" }));
@@ -2315,7 +2329,7 @@
         s: l ? [l.km && nf1.format(l.km) + " km", fmtDur(l.sec), fmtPace(paceOf(l))].filter(Boolean).join(" · ") + (l.review ? "" : " · dej rozbor od trenéra")
           : q && r && r.score < 50 ? "Připravenost " + r.score + ": intervaly dnes radši lehce" : d.run ? d.run.split("\n")[0].slice(0, 70) : p.optional ? "jen když se cítíš dobře" : "nech trenéra naplánovat týden" });
     }
-    const y = state.days[addDays(k, -1)] || {}, miss = y.kcal != null ? s.kcalTarget - y.kcal : null;
+    const y = foodDay(addDays(k, -1)), miss = y.kcal != null ? s.kcalTarget - y.kcal : null;
     out.push({ id: "food", done: d.kcal != null && d.kcal >= s.kcalTarget && (!pt || (d.protein != null && d.protein >= pt)), t: "Sníst " + nf0.format(s.kcalTarget) + " kcal" + (pt ? " a " + pt + " g bílkovin" : ""),
       s: d.kcal != null ? "zatím " + nf0.format(d.kcal) + " kcal" + (d.protein != null ? " · " + nf0.format(d.protein) + " g" : "") : miss > 150 ? "včera chybělo " + nf0.format(miss) + " kcal, přidej jídlo navíc" : "zapisuj jídla během dne" });
     weeklyFor(k).forEach(h => { const n = weeklyCount(h, k); if (n < h.perWeek || (d.habits || {})[h.k]) out.push({ done: !!(d.habits || {})[h.k], t: h.t, s: n + "/" + h.perWeek + " tento týden" }); });
@@ -2330,6 +2344,17 @@
     out.push({ done: h != null ? h >= 9 : null, t: "Spát 9 hodin", s: h != null ? "dnes " + fmtHM(h) : "spánek je teď hlavní lék" });
     out.push({ done: d.kcal != null && pt && d.protein != null && d.protein >= pt * 0.7 ? true : false, t: "Jíst, co zvládneš", s: d.kcal != null ? "zatím " + nf0.format(d.kcal) + " kcal" + (d.protein != null ? " · " + nf0.format(d.protein) + " g bílkovin" : "") : "hlavně bílkoviny, ať nepřijdeš o svaly" });
     out.push({ done: null, t: d.sick === "neck" ? "Lehká procházka 20–30 min" : d.sick === "body" ? "Klid, žádný pohyb" : "Žádný trénink", s: d.sick ? (d.sick === "neck" ? "příznaky jen nad krkem" : "horečka nebo kašel") : "v Tréninku vyber, jaké máš příznaky" });
+    return out;
+  }
+  const VISIT_FOOD = { malo: "málo", normal: "normálně", hodne: "hodně" };
+  function visitPlan(k) {
+    const d = state.days[k] || {}, p = planOf(k), mon = mondayOf(k), rp = racePlan(k), out = [];
+    if (rp && rp[0].long) { // příprava na závod: jediné, co i při návštěvě stojí za to dotáhnout
+      const best = runsBetween(mon, addDays(mon, 6)).filter(x => !x.m).reduce((a, x) => Math.max(a, x.l.km || 0), 0), ok = best >= rp[0].long * 0.85;
+      out.push({ done: ok, t: "Dlouhý běh tento týden · " + nf1.format(rp[0].long) + " km", s: ok ? "máš ho, zbytek je bonus" : "jediné, co se snaž udržet. Kterýkoli den do neděle." });
+    }
+    out.push({ done: trainDone(k) ? true : null, t: "Když to vyjde: " + planName(p), s: "i 20 minut má smysl, nic nemusíš" });
+    out.push({ done: d.kcal != null || !!d.visitFood ? true : null, t: "Jídlo stačí odhadem", s: d.visitFood ? "dnes " + VISIT_FOOD[d.visitFood] : "níž klepni málo / normálně / hodně, fotit nemusíš" });
     return out;
   }
   function vacPlan(k, pz) {
@@ -2352,7 +2377,7 @@
     else if (r != null && r < 0.25) probs.push({ id: "rate-slow", lvl: "warn", t: "Nabíráš pomalu: " + sg(r) + " za týden", s: "Přidej zhruba 200 kcal denně." });
     else if (r != null && r > 0.5) probs.push({ id: "rate-fast", lvl: "warn", t: "Nabíráš moc rychle: " + sg(r) + " za týden", s: "Uber zhruba 200 kcal, ať nenabíráš tuk." });
     else if (r != null) good.push({ id: "rate-ok", lvl: "good", t: "Ideální tempo: " + sg(r) + " za týden", s: "Jídlo sedí. Takhle dál." });
-    const d1 = state.days[addDays(k, -1)] || {}, d2 = state.days[addDays(k, -2)] || {};
+    const d1 = foodDay(addDays(k, -1)), d2 = foodDay(addDays(k, -2));
     if (d1.kcal != null && d2.kcal != null && d1.kcal < s.kcalTarget && d2.kcal < s.kcalTarget) probs.push({ id: "kcal", lvl: "bad", t: "2 dny pod cílem kalorií", s: "Bez jídla objem nebude. Dnes dotáhni " + nf0.format(s.kcalTarget) + " kcal." });
     else if (pt && d1.protein != null && d2.protein != null && d1.protein < pt && d2.protein < pt) probs.push({ id: "prot", lvl: "bad", t: "2 dny málo bílkovin", s: "Cíl je " + pt + " g. Přidej tvaroh, maso nebo shake." });
     let late = 0; for (let i = 0; i < 7; i++) { const b = bedMin((state.days[addDays(k, -i)] || {}).bed); if (b != null && b > SLEEP_WIN[1]) late++; }
@@ -2406,7 +2431,7 @@
     const r = readiness(k), pz = pauseOf(k), plan = coachPlan(k);
     if (pz) {
       const d = state.days[k] || {};
-      $("coachReady").innerHTML = `<b class="rhead ${pz.type === "sick" ? "warn" : "good"}">${pz.type === "sick" ? "Odpočívej." : "Užij si to."}</b><p class="rwhy">${pz.type === "sick" ? (d.energy ? "Energie " + d.energy + "/5." : "Zapiš energii, ať vidíš, jak se lepšíš.") : "Trénuj, jak to jde. Nic se nepočítá jako vynechané."}</p>`;
+      $("coachReady").innerHTML = `<b class="rhead ${pz.type === "sick" ? "warn" : "good"}">${pz.type === "sick" ? "Odpočívej." : "Užij si to."}</b><p class="rwhy">${pz.type === "sick" ? (d.energy ? "Energie " + d.energy + "/5." : "Zapiš energii, ať vidíš, jak se lepšíš.") : pz.type === "visit" ? "Snaž se, jak to jde. Nic se nepočítá jako vynechané." : "Trénuj, jak to jde. Nic se nepočítá jako vynechané."}</p>`;
     } else $("coachReady").innerHTML = r ? `<span class="rmini ${r.cls}">${r.score}</span><div><b class="rhead ${r.cls}">${r.head}</b><p class="rwhy">${esc(r.why)} <span>${r.facts.map(f => f[0] + " " + f[1]).join(" · ")}</span></p></div>` : `<p class="rwhy">Zapiš spánek a energii a kouč řekne, jestli dnes jet naplno.</p>`;
     renderClimb(k, plan, pz);
     const extra = pz ? plan : plan.filter(t => !t.id);
@@ -2429,7 +2454,7 @@
   // barva: přes den bílá, zelená od 80; žlutá/červená až od 20:00
   const ringCol = (m, h) => m >= 80 ? "var(--good)" : h < 20 ? "var(--ink)" : m >= 50 ? "var(--warn)" : "var(--bad)";
   function ringText(m, open, h, pz) {
-    if (pz) return [pz.type === "sick" ? "Uzdrav se" : "Dovolená", pz.type === "sick" ? "Dnes se nic nepočítá a série se nepřeruší." : "Trénuj, jak to jde. Série se nepřeruší."];
+    if (pz) return [pz.type === "sick" ? "Uzdrav se" : PAUSE_NAME[pz.type], pz.type === "sick" ? "Dnes se nic nepočítá a série se nepřeruší." : "Trénuj, jak to jde. Série se nepřeruší."];
     const need = 80 - m, one = open.filter(x => x.left >= need).sort((a, b) => a.left - b.left)[0], big = open[0], nm = x => x.n.toLowerCase();
     if (m >= 100) return ["Den splněný", "Všechno hotové. Takhle vypadá disciplína."];
     if (m >= 80) return ["Silný den je tvůj", "Máš " + m + ". Dotáhneš to na 100? Chybí " + open.map(nm).join(", ") + "."];
@@ -2507,7 +2532,7 @@
   // souboj měsíce: ty teď vs. ty minulý měsíc (3 čísla, appka je vybere sama, jde je prohodit)
   const DUEL = { tr: "Tréninky", km: "Km naběháno", sl: "Dobré noci", d80: "Dny 80+", kc: "Dny s kaloriemi" };
   function duelVal(id, k) {
-    if (id === "tr") return trainDone(k) && !pauseOf(k) ? 1 : 0;
+    if (id === "tr") return trainDone(k) && (!pauseOf(k) || isVisit(k)) ? 1 : 0;
     if (id === "km") return logsOf(k).reduce((a, x) => a + (x.l.km || 0), 0);
     if (id === "sl") return sleepSt(k) === "done" ? 1 : 0;
     if (id === "d80") return (dayMeters(k) ?? 0) >= 80 ? 1 : 0;
@@ -2588,16 +2613,16 @@
       if (best.e > last.e + 0.05) up++; else if (best.e < last.e - 0.05) down++; else same++;
       if (best.e > top + 0.01) prs.push(LIFTS[id]);
     });
-    const kc = ds.filter(d => d.kcal != null), kHit = kc.filter(d => d.kcal >= s.kcalTarget).length;
-    const pr = ds.filter(d => d.protein != null), pHit = pt ? pr.filter(d => d.protein >= pt).length : 0;
+    const fds = ks.map(foodDay), kc = fds.filter(d => d.kcal != null), kHit = kc.filter(d => d.kcal >= s.kcalTarget).length;
+    const pr = fds.filter(d => d.protein != null), pHit = pt ? pr.filter(d => d.protein >= pt).length : 0;
     const sl = ds.map(d => sleepHours(d.bed, d.wake)).filter(v => v != null), late = ds.filter(d => { const b = bedMin(d.bed); return b != null && b > SLEEP_WIN[1]; }).length;
     let hD = 0, hT = 0; const per = {};
     ks.forEach((k, i) => habitsFor(k).forEach(h => { hT++; const on = !!(ds[i].habits || {})[h.k]; if (on) hD++; per[h.k] = per[h.k] || { h, n: 0, of: 0 }; per[h.k].of++; if (on) per[h.k].n++; }));
     const hs = Object.values(per).sort((a, b) => a.n / a.of - b.n / b.of);
-    let tr = 0, req = 0, sick = 0, vac = 0; [0, 1, 2, 3, 4, 5, 6].map(i => addDays(mon, i)).forEach(k => { const pz = pauseOf(k); if (pz) { if (k <= tk) { if (pz.type === "sick") sick++; else vac++; } return; } if (!planOf(k).optional) req++; });
+    let tr = 0, req = 0, sick = 0, vac = 0, visit = 0; [0, 1, 2, 3, 4, 5, 6].map(i => addDays(mon, i)).forEach(k => { const pz = pauseOf(k); if (pz) { if (k <= tk) { if (pz.type === "sick") sick++; else if (pz.type === "visit") visit++; else vac++; } return; } if (!planOf(k).optional) req++; });
     ks.forEach((k, i) => { if (ds[i].training && !planOf(k).optional && !pauseOf(k)) tr++; });
     const weekly = weeklyFor(addDays(mon, 6)).map(h => ({ h, n: weeklyCount(h, mon) }));
-    return { mon, n: ks.length, ww, up, down, same, prs, kN: kc.length, kHit, pN: pr.length, pHit, pt, sl: avg(sl), slN: sl.length, late, hPct: hT ? Math.round(hD / hT * 100) : null, weak: hs[0], best: hs[hs.length - 1], tr, weekly, req, sick, vac };
+    return { mon, n: ks.length, ww, up, down, same, prs, kN: kc.length, kHit, pN: pr.length, pHit, pt, sl: avg(sl), slN: sl.length, late, hPct: hT ? Math.round(hD / hT * 100) : null, weak: hs[0], best: hs[hs.length - 1], tr, weekly, req, sick, vac, visit };
   }
   function reviewRows(st) {
     const s = state.settings, rows = [];
@@ -2610,7 +2635,7 @@
     const lt = st.up + st.down + st.same;
     row("Síla", lt ? "▲ " + st.up + " · = " + st.same + " · ▼ " + st.down : "—", !lt ? "none" : st.up >= st.down + st.same ? "good" : st.down > st.up ? "bad" : "warn",
       !lt ? "Tento týden žádné srovnatelné série." : (st.prs.length ? "Rekord: " + st.prs.slice(0, 2).join(", ") + ". " : "") + (st.up ? "Silnější v " + st.up + " z " + lt + " cviků." : "Žádný cvik nepovyrostl. Příště přidej opakování."));
-    if (st.sick || st.vac) row("Pauza", [st.sick && "nemoc " + st.sick + " " + dni(st.sick), st.vac && "dovolená " + st.vac + " " + dni(st.vac)].filter(Boolean).join(" · "), "none", "Tyhle dny se nepočítají jako vynechané a série se nepřerušila.");
+    if (st.sick || st.vac || st.visit) row("Pauza", [st.sick && "nemoc " + st.sick + " " + dni(st.sick), st.vac && "dovolená " + st.vac + " " + dni(st.vac), st.visit && "návštěva " + st.visit + " " + dni(st.visit)].filter(Boolean).join(" · "), "none", "Tyhle dny se nepočítají jako vynechané a série se nepřerušila.");
     row("Tréninky", st.tr + " / " + st.req + st.weekly.map(w => " · " + (w.h.s || w.h.t) + " " + w.n + "/" + w.h.perWeek).join(""), !st.req ? "none" : st.tr >= st.req ? "good" : st.tr >= st.req - 1 ? "warn" : "bad",
       !st.req ? "Celý týden pauza." : st.tr >= st.req ? "Všechny tréninky odjeté." : "Chybí " + (st.req - st.tr) + " " + (st.req - st.tr === 1 ? "trénink" : "tréninky") + ".");
     row("Jídlo", st.kN ? "kalorie " + st.kHit + "/" + st.kN + " dní" + (st.pt && st.pN ? " · bílkoviny " + st.pHit + "/" + st.pN : "") : "—", !st.kN ? "none" : st.kHit >= st.kN - 1 ? "good" : st.kHit >= st.kN / 2 ? "warn" : "bad",
@@ -2662,7 +2687,7 @@
   function renderFood() {
     const s = state.settings, tk = todayKey(), pt = proteinTarget();
     const ks = [], kp = []; let kHit = 0, pHit = 0;
-    for (let i = 1; i <= 7; i++) { const d = state.days[addDays(tk, -i)] || {}; if (d.kcal != null) { ks.push(d.kcal); if (d.kcal >= s.kcalTarget) kHit++; } if (d.protein != null) { kp.push(d.protein); if (pt && d.protein >= pt) pHit++; } }
+    for (let i = 1; i <= 7; i++) { const d = foodDay(addDays(tk, -i)); if (d.kcal != null) { ks.push(d.kcal); if (d.kcal >= s.kcalTarget) kHit++; } if (d.protein != null) { kp.push(d.protein); if (pt && d.protein >= pt) pHit++; } }
     const ak = avg(ks), ap = avg(kp);
     const meter = (l, v, t, unit, hit, n) => `<div class="meter"><div class="mrow2"><span class="l" style="font-size:13px;color:var(--soft)">${l}</span><b>${v != null ? nf0.format(v) : "—"}<small>/ ${t ? nf0.format(t) : "?"} ${unit}</small></b></div>
       <div class="mtrack"><i style="width:${v != null && t ? Math.min(100, v / t * 100).toFixed(1) : 0}%"></i></div><div class="ms">${n ? "cíl splněn " + hit + " z " + n + " dní" : "zatím bez zápisu"}</div></div>`;

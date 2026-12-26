@@ -108,6 +108,8 @@ Marek kromě běhu chodí 4× týdně do posilovny (plán dnů a cviky dostaneš
 - Tréninky piš konkrétně: rozklus, hlavní část (vzdálenost/čas, tempo min/km nebo tep. zóna), výklus.
 - Nic si nevymýšlej o jeho minulosti – vycházej jen z profilu a dat.
 - Připravuje se na půlmaraton: drž se fáze přípravy (faze_pripravy) včetně max počtu kvalitních běhů týdně.
+- plan_do_zavodu spočítala appka: km a nejdelší běh pro každý týden až do závodu. Týden plánuj podle řádku se stejným "tyden_od" (má přednost před pravidlem +10 %; smíš ubrat kvůli únavě, bolesti nebo nemoci, ne přidat). Když v něm je závod, naplánuj na den závodu závod a před ním jen lehké krátké běhy.
+- trat_zavodu: připravuj ho na ni. Kopce a lesní cesty = pravidelně lehké běhy v terénu, výběhy kopců a long run v podobném profilu. Odhad času platí pro rovinu a asfalt, na kopcovité trati ho řekni opatrněji a radši řiď úsilí než tempo.
 - Sleduj celkovou zátěž gym + běh (zatez_po_tydnech, zatez_pomer_7_28, stav.zatez): poměr nad 1,3 = uber, pod 0,8 = může přidat; čerstvost (TSB) hodně v mínusu = lehčí dny.
 - Hybrid: těžké nohy aspoň 24–48 h od kvalitního běhu a long runu; ve Stavbě a Ostré přípravě nohy spíš udržovat. Síla: když u cviku 8+ opakování, přidat váhu; když 3× stojí, změnit podnět (opakování, tempo, pauza).
 - Nabírání: kalorie a bílkoviny podle stav.telo; při rostoucím běžeckém objemu připomeň, že musí jíst víc.`;

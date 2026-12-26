@@ -848,7 +848,8 @@ details.setsec[open]>summary{margin-bottom:12px}
 .rseg.on{background:var(--ink)}
 .rseg.on span{color:var(--bg);font-weight:700}
 .rnow{position:absolute;top:-4px;bottom:-4px;width:3px;border-radius:2px;background:var(--warn);transform:translateX(-1px)}
-.racenow{margin:0;font-size:14px;line-height:1.5}
+.raceplan{list-style:none;margin:8px 0 0;padding:0}.raceplan li{display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 10px;padding:8px 0;border-top:1px solid var(--line);font-size:14px}.raceplan small{flex-basis:100%;opacity:.7}
+    .racenow{margin:0;font-size:14px;line-height:1.5}
 #loadChart text{font-size:10px;fill:var(--soft)}
 /* disciplína */
 .discline{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin:12px 0 0;padding:10px 12px;border-radius:12px;background:var(--bg)}
@@ -1277,6 +1278,7 @@ details.setsec[open]>summary{margin-bottom:12px}
           <div class="th"><p class="q" id="raceTitle">Půlmaraton</p></div>
           <div class="racetrack" id="raceTrack"></div>
           <p class="racenow" id="raceNow"></p>
+          <details class="det" id="racePlanDet" hidden><summary>Týdny do závodu</summary><ul class="raceplan" id="racePlanList"></ul></details>
         </div>
         <div class="card span2" id="loadCard">
           <div class="th"><p class="q">Zátěž</p><div id="loadStatus"></div></div>
@@ -1496,6 +1498,7 @@ details.setsec[open]>summary{margin-bottom:12px}
           <div class="field"><label for="s-sleep">Cíl spánku</label><div class="unit"><input id="s-sleep" type="number" inputmode="decimal" step="0.5"><span>h</span></div></div>
           <div class="field"><label for="s-hm">Půlmaraton (datum)</label><input id="s-hm" type="date"></div>
           <div class="field"><label for="s-hmgoal">Cílový čas půlmaratonu</label><input id="s-hmgoal" type="text" inputmode="numeric" placeholder="1:40:00"></div>
+          <div class="field" style="grid-column:1/-1"><label for="s-hmcourse">Trať závodu (pro trenéra)</label><input id="s-hmcourse" type="text" maxlength="300" placeholder="třeba kopce, les, asfalt"></div>
           <div class="field"><label for="s-protkg">Bílkoviny na kg váhy</label><div class="unit"><input id="s-protkg" type="number" inputmode="decimal" step="0.1" min="0.5" max="4"><span>g/kg</span></div></div>
         </div>
         <div class="row" style="margin-top:14px"><button class="btn" id="saveSettings">Uložit</button><span class="hint" id="setSaved"></span></div>
@@ -1616,7 +1619,7 @@ details.setsec[open]>summary{margin-bottom:12px}
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-<script src="app.js?v=55"></script>
-<script type="module" src="ai.js?v=25"></script>
+<script src="app.js?v=56"></script>
+<script type="module" src="ai.js?v=26"></script>
 </body>
 </html>

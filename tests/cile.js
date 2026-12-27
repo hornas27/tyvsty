@@ -12,7 +12,7 @@ const { chromium } = require('playwright'); const SP = process.env.OUT;
     localStorage.setItem('tvt-days', JSON.stringify(days));
   });
   await p.reload(); await p.waitForTimeout(800);
-  ok('bez cílů jen cesta na váhu', await p.evaluate(() => !document.getElementById('heroGoal').hidden && !document.querySelector('#goalToday .goal')), 0);
+  ok('bez cílů prázdná karta', await p.evaluate(() => /Zatím žádný cíl/.test(document.getElementById('goalToday').innerText) && !/95/.test(document.getElementById('goalToday').innerText) && !document.querySelector('#goalToday .goal')), 0);
   // Nastavení → Cíle s termínem
   await p.click('#openSet'); await p.waitForTimeout(300);
   await p.evaluate(() => { document.getElementById('goalSet').open = true; });
@@ -25,10 +25,9 @@ const { chromium } = require('playwright'); const SP = process.env.OUT;
   ok('start váhy', goals[0].start > 86 && goals[0].start < 86.6, goals);
   // Dnes
   await p.click('nav.tabs button[data-view="today"]'); await p.waitForTimeout(500);
-  const today = await p.evaluate(() => ({ hidden: document.getElementById('goalCard').hidden, txt: document.getElementById('goalToday').innerText, hero: document.getElementById('heroGoal').innerText.replace(/\n/g, ' '), watch: document.getElementById('coachWatch').innerText }));
+  const today = await p.evaluate(() => ({ hidden: document.getElementById('goalCard').hidden, txt: document.getElementById('goalToday').innerText, watch: document.getElementById('coachWatch').innerText }));
   ok('karta Dnes', !today.hidden && /Váha[\s\S]*Cíl\s*90 kg/.test(today.txt) && /Potřebuješ \+0,5 kg týdně/.test(today.txt) && /Pozadu/.test(today.txt) === false, today.txt);
   ok('kcal návrh', /Na tempo jez ~/.test(today.txt), today.txt);
-  ok('hero', /90 kg do 31\. 12\./.test(today.hero), today.hero);
   ok('kouč bez starého tempa', !/Nabíráš pomalu/.test(today.watch), today.watch);
   await p.locator('#goalCard').screenshot({ path: SP + '/g2_dnes.png' });
   // nastavit kalorie tlačítkem
@@ -61,15 +60,14 @@ const { chromium } = require('playwright'); const SP = process.env.OUT;
   await p.click('[data-gsadd="custom"]'); await p.fill('#gsName', 'Otužování'); await p.fill('#gsTo', '2026-12-31'); await p.click('#gsSave'); await p.waitForTimeout(400);
   await p.locator('#goalSet').screenshot({ path: SP + '/g4_vlastni.png' });
   await p.click('nav.tabs button[data-view="today"]'); await p.waitForTimeout(500);
-  const cu = await p.evaluate(() => ({ txt: document.getElementById('goalToday').innerText, lines: document.getElementById('goalToday').innerText, hero: document.getElementById('heroGoal').hidden }));
+  const cu = await p.evaluate(() => ({ txt: document.getElementById('goalToday').innerText, lines: document.getElementById('goalToday').innerText }));
   ok('vlastní na Dnes', /Kliky[\s\S]*Teď\s*200\s*Cíl\s*1.000 ks\s*Chybí\s*800/.test(cu.txt) && /Otužování/.test(cu.txt) && /Splněno ✓/.test(cu.txt), cu.txt);
-  ok('hlavička', /ještě 46 dní/.test(cu.lines) && cu.hero, cu.lines);
+  ok('hlavička', /ještě 46 dní/.test(cu.lines), cu.lines);
   const kid = await p.evaluate(() => JSON.parse(localStorage['tvt-settings']).goals.find(g => g.name === 'Kliky').id);
   await p.fill(`#goalToday [data-gcin="${kid}"]`, '450'); await p.click(`#goalToday [data-gcur="${kid}"]`); await p.waitForTimeout(500);
   await p.click('#goalToday .btn[data-gdone]'); await p.waitForTimeout(500);
   const cu2 = await p.evaluate(() => ({ txt: document.getElementById('goalToday').innerText, lines: document.getElementById('goalToday').innerText }));
   ok('zápis stavu', /Teď\s*450/.test(cu2.txt), cu2);
   ok('splněno', /Otužování\s+Splněno/.test(cu2.lines) && /Hotovo/.test(cu2.txt), cu2);
-  await p.locator('.hero, #heroGoal').first().screenshot({ path: SP + '/g5_hlavicka.png' }).catch(() => {});
   await p.screenshot({ path: SP + '/g6_dnes_cela.png' });
   console.log(JSON.stringify({ today, ov, late, cu, cu2, bad, errs }, null, 1)); await b.close(); if (bad.length || errs.length) process.exit(1); })();

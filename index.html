@@ -1234,13 +1234,15 @@ details.det>summary small::after{margin-left:6px}
 /* cíle: jeden cíl = jeden blok */
 .goalcard .goal{border:0;background:var(--in);border-radius:20px;padding:16px;margin-top:10px}.goalcard .goal:first-child{margin-top:0}
 .goal .gtop{justify-content:flex-start;gap:12px}.goal .gtop>i{flex:none;width:40px;height:40px;border-radius:50%;background:var(--card);display:grid;place-items:center}.gtop svg.i,.gsgh svg.i,.gsft svg.i{width:20px;height:20px}
-.goal[data-kind="hm"] .gtop>i{color:var(--good)}.goal[data-kind="weight"] .gtop>i{color:var(--vio)}.goal[data-kind="lift"] .gtop>i{color:var(--yel)}.goal[data-kind="custom"] .gtop>i{color:var(--blue)}
+.goal[data-kind="hm"] .gtop>i,.goal[data-kind="run"] .gtop>i{color:var(--good)}.goal[data-kind="weight"] .gtop>i{color:var(--vio)}.goal[data-kind="lift"] .gtop>i{color:var(--yel)}.goal[data-kind="custom"] .gtop>i{color:var(--blue)}
 .goal .gtop b{flex:1;min-width:0;font-size:17px}.goal .gtop b small{display:block;margin-top:1px}.goal .gtop .status{flex:none}
 .gnum{display:grid;grid-template-columns:repeat(3,auto);justify-content:space-between;gap:10px;margin:16px 0 4px}.gnum small{display:block;color:var(--soft);font-size:13px}.gnum b{font-size:21px;font-weight:700;letter-spacing:-.02em;white-space:nowrap;font-variant-numeric:tabular-nums}
 .goal .gsub{color:var(--ink);font-size:14px;margin-top:8px}
 .goal .gsub .btn.sm{margin:8px 0 0;display:block}.goal .gcnt .btn.sm{margin:0}.goal .gcnt input{background:var(--card)}
 .gfoot{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:8px;color:var(--soft);font-size:13.5px}
-.gsg{padding:14px 0 6px;border-top:1px solid var(--line)}.gsg:first-child{border-top:0;padding-top:4px}.gsgh,.gsft{display:flex;align-items:center;gap:10px;margin:0 0 4px}.gsgh b{flex:1;font-size:16px}.gsft{margin-bottom:14px;font-size:17px}
+.gfoot .linkbtn+.linkbtn{margin-left:14px}.gnone{display:flex;justify-content:space-between;align-items:center;gap:12px}.gnone p{margin:0;color:var(--soft)}
+.gsdist{display:flex;flex-wrap:wrap;gap:8px}.gsdist button{min-height:44px;padding:0 16px;border:0;border-radius:22px;background:var(--in);color:var(--ink);font:inherit;font-size:15px;font-weight:700}.gsdist button[aria-pressed="true"]{background:var(--ink);color:var(--bg)}
+#tcPrep .goalcard{padding:0}.gsg{padding:14px 0 6px;border-top:1px solid var(--line)}.gsg:first-child{border-top:0;padding-top:4px}.gsgh,.gsft{display:flex;align-items:center;gap:10px;margin:0 0 4px}.gsgh b{flex:1;font-size:16px}.gsft{margin-bottom:14px;font-size:17px}
 .gsg .chlist{margin:0}.gsg .chlist li{border-top:0}.gsg .chlist li span{white-space:normal}.gsg .chlist li small{display:block}.gsg .hint{margin:0 0 6px}
 .wbars{overflow:visible}.wbars text.val{paint-order:stroke;stroke:var(--card);stroke-width:4px;stroke-linejoin:round}
 .dweek{text-align:center}
@@ -1460,8 +1462,7 @@ details.det>summary small::after{margin-left:6px}
 
       <div class="sec" id="goalCard" hidden>
         <div class="cardhead"><h3 class="sec-t">Cíle</h3><button type="button" class="linkbtn" id="goalSetBtn">Upravit</button></div>
-        <div class="card goalcard"><div id="goalToday"></div>
-          <div class="herogoal" id="heroGoal"><div class="hg-row"><span id="hgTgt">cesta na 95 kg</span><b id="hgNow">—</b></div><div class="hg-track"><i id="hgBar"></i></div></div></div>
+        <div class="card goalcard"><div id="goalToday"></div></div>
       </div>
 
       <div class="sec" id="taskCard" hidden>
@@ -1511,11 +1512,6 @@ details.det>summary small::after{margin-left:6px}
           <details class="det">
             <summary><span>Tempo a týden po týdnu</span><small>Detail</small></summary>
             <div class="wstats" id="wStats"></div>
-          <div style="margin-top:6px">
-            <div class="goalrow"><b>Cesta na <span id="tgtW">95</span> kg</b><span id="goalTxt">—</span></div>
-            <div class="bar-track"><div class="bar-fill" id="goalBar" style="width:0%"></div></div>
-            <div class="hint" id="etaTxt"></div>
-          </div>
             <p class="wsub">Týden po týdnu <small>Ø týdne proti minulému</small></p>
             <ul class="wweeks" id="wWeeks"></ul>
           </details>
@@ -1618,7 +1614,7 @@ details.det>summary small::after{margin-left:6px}
             </div>
             <div class="map-legend"><span>méně</span><i class="l0"></i><i class="l1"></i><i class="l2"></i><i class="l3"></i><span>celý den</span></div>
             <div class="hint" id="mapStats"></div>
-            <p class="wsub">Cíle</p>
+            <p class="wsub">Série návyků</p>
             <div class="stack" id="goalsBox"></div>
           </details>
         </div>
@@ -1792,6 +1788,8 @@ details.det>summary small::after{margin-left:6px}
           <div id="gsCustWrap" hidden><div class="field"><label for="gsName">Co je cíl</label><input id="gsName" type="text" maxlength="60" placeholder="třeba Přečíst knihy"></div>
             <p class="hint" style="margin:6px 0 10px">S číslem appka počítá tempo a stav zapisuješ na Dnes. Bez čísla je to splněno / nesplněno.</p></div>
           <div class="field" id="gsExWrap" hidden style="margin-bottom:10px"><label for="gsEx">Cvik</label><select id="gsEx"></select></div>
+          <div id="gsRunWrap" hidden style="margin-bottom:12px"><p class="lbl" style="margin:0 0 8px">Vzdálenost</p><div class="gsdist" id="gsDist" role="group" aria-label="Vzdálenost"><button type="button" data-km="5">5 km</button><button type="button" data-km="10">10 km</button><button type="button" data-km="21.0975">Půlmaraton</button><button type="button" data-km="42.195">Maraton</button><button type="button" data-km="0">Jiná</button></div>
+            <div class="field" id="gsKmWrap" hidden style="margin-top:10px"><label for="gsKm">Kolik km</label><div class="unit"><input id="gsKm" type="number" inputmode="decimal" step="any" min="1" max="200"><span>km</span></div></div></div>
           <div class="psrow">
             <div class="field"><label for="gsTarget" id="gsTargetL">Cíl</label><div class="unit"><input id="gsTarget" type="number" inputmode="decimal" step="any"><span id="gsTargetU">kg</span></div></div>
             <div class="field" id="gsUnitWrap" hidden><label for="gsUnit">Jednotka</label><input id="gsUnit" type="text" maxlength="20" placeholder="ks, km, …"></div>
@@ -1804,6 +1802,7 @@ details.det>summary small::after{margin-left:6px}
           </div>
           <div class="field" id="gsCourseWrap" hidden style="margin-top:10px"><label for="gsCourse">Trať</label><input id="gsCourse" type="text" maxlength="300" placeholder="třeba kopce, les, asfalt"></div>
           <div class="field" id="gsStartWrap" hidden style="margin-top:10px"><label for="gsStart">Kolik mám teď</label><input id="gsStart" type="number" inputmode="decimal" step="any" placeholder="0"></div>
+          <p class="hint" id="gsHint" hidden style="margin:12px 0 0"></p>
           <div class="row" style="margin-top:12px"><button type="button" class="btn" id="gsSave">Přidat cíl</button><button type="button" class="btn ghost" id="gsCancel">Zrušit</button></div>
           <p class="hint" id="gsMsg" style="margin:8px 0 0"></p>
         </div>
@@ -1814,7 +1813,6 @@ details.det>summary small::after{margin-left:6px}
         <div class="fields">
           <div class="field"><label for="s-startW">Startovní váha</label><div class="unit"><input id="s-startW" type="number" inputmode="decimal" step="0.1"><span>kg</span></div></div>
           <div class="field"><label for="s-startD">Start objemu</label><input id="s-startD" type="date"></div>
-          <div class="field"><label for="s-targetW">Dlouhodobá váha</label><div class="unit"><input id="s-targetW" type="number" inputmode="decimal" step="0.1"><span>kg</span></div></div>
           <div class="field"><label for="s-kcal">Cíl kalorií</label><div class="unit"><input id="s-kcal" type="number" inputmode="numeric" step="50"><span>kcal</span></div></div>
           <div class="field"><label for="s-sleep">Cíl spánku</label><div class="unit"><input id="s-sleep" type="number" inputmode="decimal" step="0.5"><span>h</span></div></div>
           <div class="field"><label for="s-protkg">Bílkoviny na kg váhy</label><div class="unit"><input id="s-protkg" type="number" inputmode="decimal" step="0.1" min="0.5" max="4"><span>g/kg</span></div></div>
@@ -1916,7 +1914,7 @@ details.det>summary small::after{margin-left:6px}
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-<script src="app.js?v=61"></script>
+<script src="app.js?v=62"></script>
 <script type="module" src="ai.js?v=28"></script>
 </body>
 </html>

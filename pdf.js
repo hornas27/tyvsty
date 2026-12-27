@@ -43,7 +43,7 @@
       const wCh = s.wStart != null && s.wEnd != null ? s.wEnd - s.wStart : null;
       const boxes = [
         ["Váha", s.wEnd != null ? nf(s.wEnd, 1) + " kg" : "—", wCh != null ? (wCh >= 0 ? "+" : "") + nf(wCh, 1) + " kg za období" : ""],
-        ["Průměr 7 dní (konec)", s.wAvgEnd != null ? nf(s.wAvgEnd, 1) + " kg" : "—", "cíl " + nf(st.targetWeight, 0) + " kg"],
+        ["Průměr 7 dní (konec)", s.wAvgEnd != null ? nf(s.wAvgEnd, 1) + " kg" : "—", ""],
         ["Kalorie Ø", s.kcal != null ? nf(s.kcal) + " kcal" : "—", "cíl " + nf(st.kcalTarget) + " · splněno " + s.kcalHit + "/" + s.kcalN],
         ["Bílkoviny Ø", s.protein != null ? nf(s.protein) + " g" : "—", data.proteinTarget ? "cíl " + data.proteinTarget + " g" : ""],
         ["Spánek Ø", s.sleep != null ? nf(s.sleep, 1) + " h" : "—", "cíl " + nf(st.sleepTarget, 1) + " h"],

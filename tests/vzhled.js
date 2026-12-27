@@ -18,14 +18,14 @@ const { chromium } = require('playwright'); const SP = process.env.OUT;
     }
     days['2026-11-15'] = { date: '2026-11-15', weight: 86.6, bed: '23:10', wake: '07:20', energy: 4, kcal: 1850, protein: 95, carbs: 230, fat: 42, habits: { mobil: true, hygiena: true }, meals: [{ id: 'm1', t: '08:10', name: 'Ovesná kaše s tvarohem', kcal: 650, protein: 45, carbs: 80, fat: 12 }, { id: 'm2', t: '12:30', name: 'Kuře s rýží', kcal: 1200, protein: 50, carbs: 150, fat: 30 }] };
     localStorage.setItem('tvt-days', JSON.stringify(days));
-    localStorage.setItem('tvt-settings', JSON.stringify({ startWeight: 84, startDate: '2026-10-11', targetWeight: 95, kcalTarget: 4000, sleepTarget: 7.5, hmDate: '2027-06-30', proteinPerKg: 2, hmGoal: '1:50:00', favorites: [{ id: 'f1', name: 'Tvarohový shake', kcal: 720, protein: 52, carbs: 80, fat: 18 }, { id: 'f2', name: 'Vejce a chleba', kcal: 610, protein: 38, carbs: 50, fat: 28 }], goals: [{ id: 'g1', type: 'weight', target: 88, from: '2026-10-20', to: '2027-01-20', start: 84.5 }], weekGoals: { '2026-11-09': [{ type: 'text', t: 'Třikrát protažení', done: true }, { type: 'text', t: 'Vařit doma' }] }, runProfile: 'Test profil.' }));
+    localStorage.setItem('tvt-settings', JSON.stringify({ startWeight: 84, startDate: '2026-10-11', targetWeight: 95, kcalTarget: 4000, sleepTarget: 7.5, hmDate: '2027-03-20', proteinPerKg: 2, hmGoal: '1:50:00', favorites: [{ id: 'f1', name: 'Tvarohový shake', kcal: 720, protein: 52, carbs: 80, fat: 18 }, { id: 'f2', name: 'Vejce a chleba', kcal: 610, protein: 38, carbs: 50, fat: 28 }], goals: [{ id: 'g1', type: 'weight', target: 88, from: '2026-10-20', to: '2027-01-20', start: 84.5 }], weekGoals: { '2026-11-09': [{ type: 'text', t: 'Třikrát protažení', done: true }, { type: 'text', t: 'Vařit doma' }] }, runProfile: 'Test profil.' }));
   });
   await p.reload(); await p.waitForTimeout(900);
   await p.screenshot({ path: SP + '/v_dnes.png', fullPage: true });
   await p.locator('#habitCard').screenshot({ path: SP + '/v_habits.png' });
   await p.click('#openFood'); await p.waitForTimeout(400); await p.screenshot({ path: SP + '/v_jidlo.png', fullPage: true }); await p.click('#foodBack');
   await p.click('#plusBtn'); await p.waitForTimeout(300); await p.screenshot({ path: SP + '/v_plus.png' }); await p.click('[data-add="run"]'); await p.waitForTimeout(300); await p.locator('#trainCard').screenshot({ path: SP + '/v_beh_zapis.png' });
-  await p.click('nav.tabs button[data-view="coach"]'); await p.waitForTimeout(300); await p.fill('#rpDate', '2027-03-20'); await p.click('[data-prep="build"]'); await p.waitForTimeout(400); await p.screenshot({ path: SP + '/v_trener.png', fullPage: true });
+  await p.click('nav.tabs button[data-view="coach"]'); await p.waitForTimeout(300); await p.click('[data-prep="build"]'); await p.waitForTimeout(400); await p.screenshot({ path: SP + '/v_trener.png', fullPage: true });
   await p.click('nav.tabs button[data-view="overview"]'); await p.waitForTimeout(500);
   await p.screenshot({ path: SP + '/v_prehled.png', fullPage: true });
   await p.locator('#discCard').screenshot({ path: SP + '/v_disc.png' }); await p.locator('#runCard').screenshot({ path: SP + '/v_run.png' });

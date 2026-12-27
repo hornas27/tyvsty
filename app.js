@@ -64,7 +64,7 @@
   // 3 dny po nemoci = návrat (80 % vah, lehké běhy); 2 dny po dovolené = vítej zpět
   const backFrom = (k, type, days) => pausesAll().find(p => p.type === type && p.to && k > p.to && k <= addDays(p.to, days)) || null;
   const recentPause = (k, days) => pausesAll().some(p => p.from <= k && (!p.to || p.to >= addDays(k, p.type === "visit" ? -1 : -days)));
-  const DEFAULT_SETTINGS = { startWeight: null, startDate: null, targetWeight: 95, kcalTarget: 4000, sleepTarget: 7, hmDate: "2027-06-30", proteinPerKg: 2 };
+  const DEFAULT_SETTINGS = { startWeight: null, startDate: null, kcalTarget: 4000, sleepTarget: 7, hmDate: null, proteinPerKg: 2 };
   const DAYS_CS = ["neděle", "pondělí", "úterý", "středa", "čtvrtek", "pátek", "sobota"];
   const DAYS_SHORT = ["Ne", "Po", "Út", "St", "Čt", "Pá", "So"];
 
@@ -112,6 +112,7 @@
       watchDays(cb) { daysCb = cb; cb(read("tvt-days", {})); },
       watchSettings(cb) { setCb = cb; cb(read("tvt-settings", {})); },
       saveDay(k, data) { const all = read("tvt-days", {}); all[k] = data; write("tvt-days", all); return Promise.resolve(); },
+      migrateSettings(fn) { const s = read("tvt-settings", {}), p = fn(s); if (p) write("tvt-settings", { ...s, ...p }); return Promise.resolve(); },
       saveSettings(s) { write("tvt-settings", s); setCb(s); return Promise.resolve(); },
       watchNotes(cb) { notesCb = cb; cb(read("tvt-notes", {})); },
       saveNote(n) { const all = read("tvt-notes", {}); all[n.id] = { ...(all[n.id] || {}), ...n }; write("tvt-notes", all); notesCb(all); return Promise.resolve(); },
@@ -143,6 +144,8 @@
         unsubs.push(userRef().collection("meta").doc("settings").onSnapshot(d => cb(d.exists ? d.data() : {}), () => {}));
       },
       saveDay: (k, data) => userRef().collection("days").doc(k).set(data, { merge: true }),
+      // změna podle toho, co je opravdu na serveru (ne podle staré kopie v zařízení); offline se zkusí příště
+      migrateSettings: fn => db.runTransaction(t => { const ref = userRef().collection("meta").doc("settings"); return t.get(ref).then(d => { const p = d.exists && fn(d.data()); if (p) t.set(ref, p, { merge: true }); }); }),
       saveSettings: s => userRef().collection("meta").doc("settings").set(s),
       watchNotes(cb) {
         unsubs.push(userRef().collection("notes").onSnapshot(snap => { const out = {}; snap.forEach(d => { out[d.id] = d.data(); }); cb(out); }, err => showSave("Chyba načtení poznámek: " + err.code)));
@@ -249,7 +252,6 @@
     renderFavs();
     renderBanners();
     renderTaskBanner();
-    renderHeroGoal();
     renderGoals();
     if (food.dayKey !== k) closePending();
     renderMeals();
@@ -621,6 +623,22 @@
 
   // ---------- cíle s termínem (settings.goals = [{id, type: "weight"|"lift", target, ex, reps, from, to, start}]) ----------
   const goalsAll = () => (state.settings.goals || []).filter(g => g && g.to && g.from);
+  const GOALS_CLEAN = 1798388922996;
+  function goalsCleanPatch(s) {
+    if (s.goalsClean != null || !Object.keys(s).length) return null;
+    const made = g => parseInt(String(g.id || "").slice(1), 36) || 0, old = {};
+    ["goals", "racePrep", "hmDate", "hmGoal", "hmCourse", "targetWeight"].forEach(x => { if (s[x] != null) old[x] = s[x]; });
+    return { goalsClean: 1, goalsOld: old, goals: (s.goals || []).filter(g => g && made(g) > GOALS_CLEAN && made(g) < GOALS_CLEAN * 2), racePrep: null, hmDate: null, hmGoal: null, targetWeight: null };
+  }
+  function cleanGoals(s) {
+    const p = DEMO && !localStorage.getItem("tvt-test-clean") ? null : goalsCleanPatch(s); if (!p) return s;
+    store.migrateSettings(goalsCleanPatch).catch(() => {}); return { ...s, ...p };
+  }
+  // běh: půlmaraton (type "hm", má plán přípravy) nebo jiná vzdálenost (type "run", km)
+  const RUN_KM = [[5, "5 km"], [10, "10 km"], [21.0975, "Půlmaraton"], [42.195, "Maraton"]];
+  const isRun = g => g.type === "hm" || g.type === "run", runKmOf = g => g.type === "hm" ? HM_KM : g.km, runName = km => (RUN_KM.find(x => x[0] === km) || [0, fmtKg(km) + " km"])[1];
+  // opravdu zaběhnuté v rámci cíle: běh ± 3 % vzdálenosti v cílovém čase
+  const goalRan = (g, k) => runsBetween(g.from, k < g.to ? k : g.to).some(x => x.l.sec > 0 && x.l.km >= runKmOf(g) * 0.985 && x.l.km <= runKmOf(g) * 1.03 && x.l.sec / x.l.km * runKmOf(g) <= g.target + 1);
   // půlmaraton má jeden zdroj: s postaveným plánem platí plán (hmDate, hmGoal), jinak cíl z Nastavení
   function normRace(s) {
     const tk = todayKey(), list = (s.goals || []).filter(Boolean), g = list.filter(x => x.type === "hm" && x.to >= tk).pop();
@@ -633,14 +651,14 @@
   const goalLive = k => goalsAll().filter(g => g.from <= k && k <= addDays(g.to, 7)).sort((a, b) => a.to.localeCompare(b.to));
   const goalWeight = k => goalLive(k).find(g => g.type === "weight" && k <= g.to && !goalInfo(g, k).done) || null;
   const fmtDay = k => parseKey(k).toLocaleDateString("cs-CZ", { day: "numeric", month: "numeric" });
-  const goalName = g => g.type === "hm" ? "Půlmaraton pod " + fmtRace(g.target) : g.type === "weight" ? "Váha " + fmtKg(g.target) + " kg" : g.type === "custom" ? (g.name || "Cíl") + (g.target ? " " + fmtKg(g.target) + (g.unit ? " " + g.unit : "") : "") : (LIFTS[g.ex] || g.ex) + " " + fmtKg(g.target) + " kg × " + (g.reps || 1);
+  const goalName = g => isRun(g) ? runName(runKmOf(g)) + " pod " + fmtRace(g.target) : g.type === "weight" ? "Váha " + fmtKg(g.target) + " kg" : g.type === "custom" ? (g.name || "Cíl") + (g.target ? " " + fmtKg(g.target) + (g.unit ? " " + g.unit : "") : "") : (LIFTS[g.ex] || g.ex) + " " + fmtKg(g.target) + " kg × " + (g.reps || 1);
   function goalBest(g, k) { // lift: nejlepší série od začátku cíle (jinak poslední před ním)
     const h = liftHistory(g.ex, addDays(k, 1)); if (!h.length) return null;
     const rec = h.filter(x => x.k >= g.from), pool = rec.length ? rec : h.slice(-1);
     return pool.reduce((a, x) => x.e > a.e ? x : a, pool[0]);
   }
   function goalNowVal(g, k) {
-    if (g.type === "hm") { const f = runFitness(k); return f && f.solid ? f.hm : null; }
+    if (isRun(g)) { const f = runFitness(k); return f && f.solid ? predictSec(f.vdot, runKmOf(g)) : null; }
     if (g.type === "custom") return g.target ? (g.cur ?? g.start ?? 0) : null;
     if (g.type === "weight") { const a = avg7(k); if (a != null) return a; const ks = Object.keys(state.days).filter(x => x <= k && state.days[x].weight != null).sort(); return ks.length ? state.days[ks[ks.length - 1]].weight : null; }
     const b = goalBest(g, k); return b ? b.e : null;
@@ -653,7 +671,7 @@
     const tgt = g.type === "lift" ? e1rm({ w: g.target, r: g.reps || 1 }) : g.target, now = goalNowVal(g, k), start = g.start ?? now;
     const end = g.aim && k < addDays(g.aim, -7) ? g.aim : g.to, total = Math.max(1, daysBetween(g.from, end)), el = Math.max(0, Math.min(total, daysBetween(g.from, k))), left = Math.max(0, daysBetween(k, g.to)), run = Math.max(0, daysBetween(k, end));
     const up = start == null || tgt >= start, exp = start != null ? start + (tgt - start) * el / total : null;
-    const hit = now != null && (up ? now >= tgt - 0.05 : now <= tgt + 0.05), done = hit && (g.type !== "hm" || k > g.to); // u závodu je do dne závodu jen odhad
+    const hit = now != null && (up ? now >= tgt - 0.05 : now <= tgt + 0.05), done = isRun(g) ? goalRan(g, k) : hit; // běh je splněný, až když je zaběhnutý, do té doby jen odhad
     const pct = hit ? 1 : start != null && now != null && tgt !== start ? Math.max(0, Math.min(1, (now - start) / (tgt - start))) : 0;
     const behind = now != null && exp != null && !hit ? (up ? exp - now : now - exp) : 0, tol = g.type === "weight" ? 0.3 : g.type === "custom" ? Math.abs(tgt - (start || 0)) * 0.1 : tgt * 0.02;
     const st = done ? "done" : k > g.to ? "miss" : now == null ? "none" : behind > tol ? "behind" : "ok";
@@ -669,7 +687,7 @@
     return Math.abs(d) < 100 ? { fine: true, r } : { delta: d, to: s.kcalTarget + d, r };
   }
   const GST = { ok: ["good", "Podle plánu"], behind: ["warn", "Pozadu"], done: ["good", "Splněno"], miss: ["bad", "Nestihl jsi"], none: ["none", "Chybí data"], open: ["none", "Čeká"] };
-  const GKIND = { hm: ["Běh", "run"], weight: ["Váha", "weight"], lift: ["Síla", "gym"], custom: ["Vlastní", "fav"] }, GORDER = ["hm", "weight", "lift", "custom"];
+  const GKIND = { hm: ["Běh", "run"], run: ["Běh", "run"], weight: ["Váha", "weight"], lift: ["Síla", "gym"], custom: ["Vlastní", "fav"] }, GORDER = ["hm", "run", "weight", "lift", "custom"];
   const goalIcon = t => { const s = document.querySelector('#addSheet [data-add="' + GKIND[t][1] + '"] svg'); return s ? s.outerHTML : ""; };
   const goalSort = l => l.slice().sort((a, b) => GORDER.indexOf(a.type) - GORDER.indexOf(b.type) || a.to.localeCompare(b.to));
   const goalDate = k => k.slice(0, 4) === todayKey().slice(0, 4) ? fmtDay(k) : parseKey(k).toLocaleDateString("cs-CZ");
@@ -685,10 +703,10 @@
       nums = [fmtKg(gi.now), fmtKg(gi.tgt) + u, fmtKg(Math.abs(gi.tgt - gi.now))];
       if (open && gi.need != null) lines.push("Potřebuješ " + (gi.need >= 0 ? "+" : "−") + fmtKg(Math.abs(gi.need) >= 10 ? Math.round(Math.abs(gi.need)) : Math.round(Math.abs(gi.need) * 10) / 10) + u + " týdně." + (g.curAt ? " Naposledy zapsáno " + fmtDay(g.curAt) : ""));
       lines.push(`<span class="gcnt"><input type="number" inputmode="decimal" step="any" data-gcin="${g.id}" value="${gi.now}" aria-label="Aktuální stav"><button type="button" class="btn sm" data-gcur="${g.id}">Zapsat stav</button></span>`);
-    } else if (g.type === "hm") {
-      sub = "Půlmaraton"; nums = [gi.now != null ? fmtRace(gi.now) : "—", fmtRace(gi.tgt), gi.now != null ? fmtRace(Math.max(0, gi.now - gi.tgt)) : "—"];
-      if (racePrep() && open) { const v = raceVerdict(k); c = v.c; t = v.t; lines.push(v.s); }
-      else if (open) { if (gi.now == null) lines.push("Čas odhadnu z běhu, který označíš „Na plno“ (aspoň 3 km)."); else if (gi.now <= gi.tgt) lines.push("Podle odhadu na to máš. Teď to udržet."); else if (gi.need != null) lines.push("Potřebuješ zrychlit o " + Math.max(1, Math.round(-gi.need)) + " s týdně."); lines.push('Plán ještě nemáš. <button type="button" class="btn sm" data-gprep>Postavit plán</button>'); }
+    } else if (isRun(g)) {
+      sub = runName(runKmOf(g)); nums = [gi.now != null ? fmtRace(gi.now) : "—", fmtRace(gi.tgt), gi.now != null ? fmtRace(Math.max(0, gi.now - gi.tgt)) : "—"];
+      if (g.type === "hm" && racePrep() && open) { const v = raceVerdict(k); c = v.c; t = v.t; lines.push(v.s); }
+      else if (open) { if (gi.now == null) lines.push("Čas odhadnu z běhu, který označíš „Na plno“ (aspoň 3 km)."); else if (gi.now <= gi.tgt) lines.push("Podle odhadu na to máš. Teď to udržet."); else if (gi.need != null) lines.push("Potřebuješ zrychlit o " + Math.max(1, Math.round(-gi.need)) + " s týdně."); if (g.type === "hm" && gi.left >= 14) lines.push('Plán ještě nemáš. <button type="button" class="btn sm" data-gprep>Postavit plán</button>'); }
     } else if (w) {
       nums = [gi.now != null ? nf1.format(gi.now) + " kg" : "—", fmtKg(gi.tgt) + " kg", gi.now != null ? nf1.format(Math.abs(gi.tgt - gi.now)) + " kg" : "—"];
       if (gi.now == null) lines.push("Zatím bez vážení. Važ se každé ráno.");
@@ -711,34 +729,37 @@
       ${nums ? `<div class="gnum"><div><small>Teď</small><b>${nums[0]}</b></div><div><small>Cíl</small><b>${nums[1]}</b></div><div><small>${gi.done ? "Stav" : "Chybí"}</small><b>${gi.done ? "splněno" : nums[2]}</b></div></div>` : ""}
       ${gi.now == null || gi.yesno ? "" : `<div class="gtrack"><i style="width:${Math.max(gi.pct * 100, 2).toFixed(1)}%"></i></div>`}
       ${lines.map(x => `<p class="gsub">${x}</p>`).join("")}
-      <div class="gfoot"><span>do ${goalDate(g.to)}${open ? " · ještě " + gi.left + " " + dni(gi.left) : ""}</span><button type="button" class="linkbtn" data-gedit="${g.id}">Upravit</button></div></div>`;
+      <div class="gfoot"><span>do ${goalDate(g.to)}${open ? " · ještě " + gi.left + " " + dni(gi.left) : ""}</span><span>${g.type === "hm" && racePrep() ? `<button type="button" class="linkbtn" data-gprep>Plán</button>` : ""}<button type="button" class="linkbtn" data-gedit="${g.id}">Upravit</button></span></div></div>`;
   }
+  const GNONE = `<div class="gnone"><p>Zatím žádný cíl.</p><button type="button" class="btn sm" data-gadd>Přidat cíl</button></div>`;
   function renderGoals() {
     const tk = todayKey(), k = state.key, live = goalLive(tk);
-    $("heroGoal").hidden = live.length > 0;
     const wk = wgList(mondayOf(tk));
     $("goalCard").hidden = k !== tk;
     if (k !== tk) { $("goalToday").innerHTML = ""; return; }
-    $("goalToday").innerHTML = (wk.length ? `<p class="gsec">Tento týden</p>${wkHtml(mondayOf(tk), true)}` : "") + (live.length ? (wk.length ? `<p class="gsec">S termínem</p>` : "") + goalSort(live).map(g => goalRow(g, tk)).join("") : "");
+    $("goalToday").innerHTML = (wk.length ? `<p class="gsec">Tento týden</p>${wkHtml(mondayOf(tk), true)}` : "") + (live.length ? (wk.length ? `<p class="gsec">S termínem</p>` : "") + goalSort(live).map(g => goalRow(g, tk)).join("") : GNONE);
   }
   function renderGoalsOv() {
     const tk = todayKey(), live = goalLive(tk);
-    $("goalOvList").innerHTML = (live.length ? goalSort(live).map(g => goalRow(g, tk, true)).join("") : `<p class="hint" style="margin:0">Nastav si cíl: váhu, cvik nebo cokoli jiného. Appka ti ukáže, jestli to stíháš.</p>`);
+    $("goalOvList").innerHTML = (live.length ? goalSort(live).map(g => goalRow(g, tk, true)).join("") : GNONE);
   }
   function renderGoalSettings() {
-    const type = state.gsType || "weight", all = goalsAll().slice().sort((a, b) => b.to.localeCompare(a.to)), hm = type === "hm";
+    const type = state.gsType || "weight", all = goalsAll().slice().sort((a, b) => b.to.localeCompare(a.to)), hm = type === "run";
     $("gsForm").hidden = !state.gsOpen; $("gsList").hidden = !!state.gsOpen;
-    $("gsFormT").innerHTML = goalIcon(type) + "<b>" + { hm: "Běh: půlmaraton", weight: "Váha", lift: "Síla: cvik", custom: "Vlastní cíl" }[type] + "</b>";
-    $("gsFromWrap").hidden = hm; $("gsCourseWrap").hidden = !hm; $("gsToL").textContent = hm ? "Den závodu" : "Do kdy";
+    $("gsFormT").innerHTML = goalIcon(type) + "<b>" + { run: "Běh", weight: "Váha", lift: "Síla: cvik", custom: "Vlastní cíl" }[type] + "</b>";
+    $("gsFromWrap").hidden = hm; $("gsRunWrap").hidden = !hm; $("gsKmWrap").hidden = !hm || state.gsKm !== 0; $("gsCourseWrap").hidden = !hm || state.gsKm !== HM_KM; $("gsHint").hidden = !hm;
+    document.querySelectorAll("#gsDist button").forEach(b => b.setAttribute("aria-pressed", Number(b.dataset.km) === state.gsKm));
+    if (hm) $("gsHint").textContent = state.gsKm === HM_KM ? (racePrep() && state.gsEdit ? "Plán k závodu se upraví sám." : "Po uložení ti trenér rovnou postaví plán po týdnech. Nahradí běhy, které máš naplánované dopředu.") : "Uvidíš odhad času a kolik chybí. Plán po týdnech umí trenér zatím jen na půlmaraton.";
+    $("gsToL").textContent = hm ? "Den závodu" : "Do kdy";
     $("gsExWrap").hidden = type !== "lift"; $("gsRepsWrap").hidden = type !== "lift"; $("gsCustWrap").hidden = type !== "custom"; $("gsStartWrap").hidden = type !== "custom" || !!state.gsEdit; $("gsUnitWrap").hidden = type !== "custom";
-    $("gsTargetL").textContent = type === "custom" ? "Cílové číslo (nepovinné)" : hm ? "Cílový čas" : type === "weight" ? "Cílová váha" : "Cílová váha na čince"; $("gsTargetU").hidden = type === "custom" || type === "hm";
-    $("gsTarget").type = type === "hm" ? "text" : "number"; $("gsTarget").placeholder = hm ? "1.55.00" : "";
+    $("gsTargetL").textContent = type === "custom" ? "Cílové číslo (nepovinné)" : hm ? "Cílový čas" : type === "weight" ? "Cílová váha" : "Cílová váha na čince"; $("gsTargetU").hidden = type === "custom" || hm;
+    $("gsTarget").type = hm ? "text" : "number"; $("gsTarget").placeholder = !hm ? "" : state.gsKm === 5 ? "25.00" : state.gsKm === 10 ? "52.00" : state.gsKm === 0 ? "čas" : state.gsKm > 40 ? "3.59.00" : "1.55.00";
     if (!$("gsEx").options.length) $("gsEx").innerHTML = Object.keys(LIFTS).sort((a, b) => (MAIN_LIFTS.includes(b) - MAIN_LIFTS.includes(a)) || LIFTS[a].localeCompare(LIFTS[b], "cs")).map(id => `<option value="${esc(id)}">${esc(LIFTS[id])}</option>`).join("");
     if (!$("gsFrom").value) $("gsFrom").value = todayKey();
     renderGoalTip();
     $("gsSave").textContent = state.gsEdit ? "Uložit změny" : "Přidat cíl"; $("gsCancel").hidden = false;
-    $("gsList").innerHTML = GORDER.map(t => { const list = all.filter(g => g.type === t), can = t !== "hm" || !list.some(g => g.to >= todayKey());
-      return `<div class="gsg"><div class="gsgh">${goalIcon(t)}<b>${GKIND[t][0]}</b>${can ? `<button type="button" class="linkbtn" data-gsadd="${t}">+ Přidat</button>` : ""}</div>${list.length ? `<ul class="chlist">${list.map(g => `<li><span>${esc(t === "hm" ? "Půlmaraton za " + fmtRace(g.target) : goalName(g))}<small>do ${goalDate(g.to)}</small></span><button type="button" class="linkbtn" data-gsed="${g.id}">Upravit</button><button type="button" class="linkbtn del${state.gsArm === g.id ? " armed" : ""}" data-gsdel="${g.id}">${state.gsArm === g.id ? (t === "hm" && racePrep() ? "Smazat i plán?" : "Opravdu smazat?") : "Smazat"}</button></li>`).join("")}</ul>` : `<p class="hint">Žádný cíl.</p>`}</div>`; }).join("");
+    $("gsList").innerHTML = ["run", "weight", "lift", "custom"].map(t => { const list = all.filter(g => (isRun(g) ? "run" : g.type) === t);
+      return `<div class="gsg"><div class="gsgh">${goalIcon(t)}<b>${GKIND[t][0]}</b><button type="button" class="linkbtn" data-gsadd="${t}">+ Přidat</button></div>${list.length ? `<ul class="chlist">${list.map(g => `<li><span>${esc(t === "run" ? runName(runKmOf(g)) + " za " + fmtRace(g.target) : goalName(g))}<small>do ${goalDate(g.to)}</small></span><button type="button" class="linkbtn" data-gsed="${g.id}">Upravit</button><button type="button" class="linkbtn del${state.gsArm === g.id ? " armed" : ""}" data-gsdel="${g.id}">${state.gsArm === g.id ? (g.type === "hm" && racePrep() ? "Smazat i plán?" : "Opravdu smazat?") : "Smazat"}</button></li>`).join("")}</ul>` : `<p class="hint">Žádný cíl.</p>`}</div>`; }).join("");
   }
   // realistické datum pro cíl váhy: 0,35 kg/týden nahoru, 0,5 dolů, termín o 2 týdny později = rezerva
   function weightDate(target) {
@@ -746,72 +767,63 @@
     const rate = target > now ? 0.35 : 0.5, aim = addDays(todayKey(), Math.ceil(Math.abs(target - now) / rate) * 7);
     return { now, rate, aim, to: addDays(aim, 14) };
   }
+  const gsKmNow = () => state.gsKm || num($("gsKm").value) || null;
   function renderGoalTip() {
-    if (state.gsType === "hm") { const v = $("gsTarget").value, s = parseRace(v); $("gsTip").hidden = !v; $("gsTip").innerHTML = v ? `<span>${s ? `Beru jako <b>${fmtRace(s)}</b>, tempo ${fmtPace(s / HM_KM)}.` : "Tomu času zatím nerozumím. Napiš třeba 1.55.00."}</span>` : ""; return; }
+    if (state.gsType === "run") { const km = gsKmNow(), v = $("gsTarget").value, s = parseRace(v, km); $("gsTip").hidden = !v; $("gsTip").innerHTML = v ? `<span>${s ? `Beru jako <b>${fmtRace(s)}</b>, tempo ${fmtPace(s / km)}.` : km ? "Tomu času zatím nerozumím. Napiš třeba " + ($("gsTarget").placeholder.replace("čas", "45.30")) + "." : "Napiš nejdřív, kolik km."}</span>` : ""; return; }
     const w = (state.gsType || "weight") === "weight" ? weightDate(num($("gsTarget").value)) : null; $("gsTip").hidden = !w; if (!w) return;
     $("gsTip").innerHTML = `<span>Teď Ø ${nf1.format(w.now)} kg. Zdravým tempem ${String(w.rate).replace(".", ",")} kg týdně tam budeš <b>${parseKey(w.aim).toLocaleDateString("cs-CZ")}</b>. Termín s rezervou 2 týdny: <b>${parseKey(w.to).toLocaleDateString("cs-CZ")}</b>.</span><button type="button" class="btn sm" id="gsTipUse">Použít</button>`;
   }
+  let openGoals = () => {}; // (id cíle | null, typ nového cíle)
+  const NORACE = { racePrep: null, hmDate: null, hmGoal: null };
   function bindGoals() {
     $("gsTarget").addEventListener("input", () => { $("gsMsg").textContent = ""; renderGoalTip(); });
     $("gsTip").addEventListener("click", e => { if (!e.target.closest("#gsTipUse")) return; const w = weightDate(num($("gsTarget").value)); if (w) { $("gsFrom").value = todayKey(); $("gsTo").value = w.to; } });
-    $("gsTarget").addEventListener("change", () => { if (state.gsType !== "hm") return; const s = parseRace($("gsTarget").value); if (s) $("gsTarget").value = fmtRace(s); });
-    const reset = () => { state.gsEdit = null; state.gsOpen = false; $("gsCourse").value = ""; $("gsName").value = ""; $("gsUnit").value = ""; $("gsStart").value = ""; $("gsTarget").value = ""; $("gsReps").value = ""; $("gsTo").value = ""; $("gsFrom").value = todayKey(); $("gsMsg").textContent = ""; };
+    $("gsKm").addEventListener("input", renderGoalTip);
+    $("gsDist").addEventListener("click", e => { const b = e.target.closest("[data-km]"); if (!b) return; state.gsKm = Number(b.dataset.km); $("gsMsg").textContent = ""; renderGoalSettings(); });
+    $("gsTarget").addEventListener("change", () => { if (state.gsType !== "run") return; const s = parseRace($("gsTarget").value, gsKmNow()); if (s) $("gsTarget").value = fmtRace(s); });
+    const reset = () => { state.gsEdit = null; state.gsOpen = false; state.gsKm = HM_KM; $("gsKm").value = ""; $("gsCourse").value = state.settings.hmCourse || ""; $("gsName").value = ""; $("gsUnit").value = ""; $("gsStart").value = ""; $("gsTarget").value = ""; $("gsReps").value = ""; $("gsTo").value = ""; $("gsFrom").value = todayKey(); $("gsMsg").textContent = ""; };
     $("gsCancel").onclick = () => { reset(); renderGoalSettings(); };
     $("gsSave").onclick = () => {
-      const type = state.gsType || "weight", target = type === "hm" ? parseRace($("gsTarget").value) : num($("gsTarget").value), reps = type === "lift" ? Math.round(num($("gsReps").value) || 0) : null;
-      const from = (type === "hm" && !state.gsEdit ? todayKey() : $("gsFrom").value) || todayKey(), to = $("gsTo").value, ex = type === "lift" ? $("gsEx").value : null;
+      const run = state.gsType === "run", km = run ? gsKmNow() : null, type = run ? (km === HM_KM ? "hm" : "run") : state.gsType || "weight", target = run ? parseRace($("gsTarget").value, km) : num($("gsTarget").value), reps = type === "lift" ? Math.round(num($("gsReps").value) || 0) : null;
+      const from = (run && !state.gsEdit ? todayKey() : $("gsFrom").value) || todayKey(), to = $("gsTo").value, ex = type === "lift" ? $("gsEx").value : null;
       const name = $("gsName").value.trim().slice(0, 60), unit = $("gsUnit").value.trim().slice(0, 20);
       if (type === "custom" && !name) { $("gsMsg").textContent = "Napiš, co je cíl."; return; }
-      if (type !== "custom" && (!target || target <= 0)) { $("gsMsg").textContent = type === "hm" ? "Vyplň cílový čas, třeba 1.55.00." : "Vyplň cílovou váhu."; return; }
+      if (run && (!km || km < 1 || km > 200)) { $("gsMsg").textContent = "Vyplň, kolik km."; return; }
+      if (type !== "custom" && (!target || target <= 0)) { $("gsMsg").textContent = run ? "Vyplň cílový čas, třeba " + $("gsTarget").placeholder.replace("čas", "45.30") + "." : "Vyplň cílovou váhu."; return; }
       if (type === "lift" && (!reps || reps < 1 || reps > 30)) { $("gsMsg").textContent = "Vyplň opakování (1–30)."; return; }
-      if (!to || to <= from) { $("gsMsg").textContent = type === "hm" ? "Vyplň den závodu." : "Termín musí být po začátku."; return; }
-      if (type === "hm" && racePrep() && to < addDays(todayKey(), 14)) { $("gsMsg").textContent = "Závod musí být aspoň za 2 týdny."; return; }
-      const old = goalsAll().find(g => g.id === state.gsEdit);
-      const g = { id: old ? old.id : "g" + Date.now().toString(36), type, target: target && target > 0 ? target : null, ex, reps, from, to, start: null };
+      if (!to || to <= from) { $("gsMsg").textContent = run ? (to ? "Den musí být až po dnešku." : "Vyplň den závodu.") : "Termín musí být po začátku."; return; }
+      const old = goalsAll().find(g => g.id === state.gsEdit), prep = racePrep(), soon = to < addDays(todayKey(), 14);
+      if (type === "hm" && goalsAll().some(g => g.type === "hm" && g.id !== state.gsEdit && g.to >= todayKey())) { $("gsMsg").textContent = "Půlmaraton už mezi cíli máš. Uprav ho, nebo ho nejdřív smaž."; return; }
+      const g = { id: old ? old.id : "g" + Date.now().toString(36), type, target: target && target > 0 ? target : null, ex, reps, from, to, start: null, ...(type === "run" ? { km } : {}) };
       if (type === "custom") { Object.assign(g, { name, unit, cur: old && old.type === "custom" ? old.cur ?? null : null, curAt: old ? old.curAt || null : null, done: old ? !!old.done : false, doneAt: old ? old.doneAt || null : null }); g.start = old && old.type === "custom" ? old.start ?? 0 : num($("gsStart").value) ?? 0; if (g.cur == null) g.cur = g.start; }
-      else g.start = old && old.type === type && old.ex === ex && old.from === from && old.start != null ? old.start : goalNowVal(g, from) ?? goalNowVal(g, todayKey());
+      else g.start = old && old.type === type && old.ex === ex && (old.km || null) === (type === "run" ? km : null) && old.from === from && old.start != null ? old.start : goalNowVal(g, from) ?? goalNowVal(g, todayKey());
       if (type === "weight") { const w = weightDate(target); if (w && w.to === to) g.aim = w.aim; else if (old && old.aim && old.to === to && old.target === target) g.aim = old.aim; }
       const list = goalsAll().filter(x => x.id !== g.id).concat(g);
-      const race = type === "hm" ? { hmDate: to, hmGoal: fmtDur(target), hmCourse: $("gsCourse").value.trim().slice(0, 300), ...(racePrep() ? { racePrep: { ...racePrep(), race: to, goal: target } } : {}) } : {};
+      const course = $("gsCourse").value.trim().slice(0, 300), race = type === "hm" ? { hmDate: to, hmGoal: fmtDur(target), hmCourse: course, racePrep: prep && !soon ? { ...prep, race: to, goal: target } : null } : old && old.type === "hm" ? NORACE : {};
       reset(); saveSettingsPatch({ goals: list, ...race }, old ? "Cíl upraven ✓" : "Cíl nastaven ✓ Uvidíš ho na Dnes.");
+      if (type === "hm" && !prep && !soon) buildRacePrep(to, target, course);
     };
-    const editGoal = id => { const g = goalsAll().find(x => x.id === id); if (!g) return; reset(); state.gsEdit = g.id; state.gsType = g.type; state.gsOpen = true; renderGoalSettings(); if (g.ex) $("gsEx").value = g.ex; $("gsTarget").value = g.type === "hm" ? fmtRace(g.target) : g.target ?? ""; $("gsName").value = g.name || ""; $("gsUnit").value = g.unit || ""; $("gsStart").value = g.start ?? ""; $("gsReps").value = g.reps || ""; $("gsFrom").value = g.from; $("gsTo").value = g.to; $("gsCourse").value = state.settings.hmCourse || ""; renderGoalTip(); };
-    const openGoals = id => { show("settings"); const d = $("goalSet"); d.open = true; reset(); renderGoalSettings(); if (id) editGoal(id); setTimeout(() => d.scrollIntoView({ block: "start", behavior: "smooth" }), 50); };
+    const editGoal = id => { const g = goalsAll().find(x => x.id === id); if (!g) return; reset(); state.gsEdit = g.id; state.gsType = isRun(g) ? "run" : g.type; if (isRun(g)) { state.gsKm = RUN_KM.some(x => x[0] === runKmOf(g)) ? runKmOf(g) : 0; if (!state.gsKm) $("gsKm").value = g.km; } state.gsOpen = true; renderGoalSettings(); if (g.ex) $("gsEx").value = g.ex; $("gsTarget").value = isRun(g) ? fmtRace(g.target) : g.target ?? ""; $("gsName").value = g.name || ""; $("gsUnit").value = g.unit || ""; $("gsStart").value = g.start ?? ""; $("gsReps").value = g.reps || ""; $("gsFrom").value = g.from; $("gsTo").value = g.to; renderGoalTip(); };
+    openGoals = (id, add) => { show("settings"); const d = $("goalSet"); d.open = true; reset(); renderGoalSettings(); if (id) editGoal(id); else if (add) { state.gsType = add; state.gsOpen = true; renderGoalSettings(); } setTimeout(() => d.scrollIntoView({ block: "start", behavior: "smooth" }), 50); };
     $("goalSet").addEventListener("click", e => {
-      const ad = e.target.closest("[data-gsadd]"); if (ad) { reset(); state.gsType = ad.dataset.gsadd; state.gsOpen = true; if (state.gsType === "hm") $("gsCourse").value = state.settings.hmCourse || ""; renderGoalSettings(); $("gsMsg").textContent = ""; return; }
+      const ad = e.target.closest("[data-gsadd]"); if (ad) { reset(); state.gsType = ad.dataset.gsadd; state.gsOpen = true; renderGoalSettings(); $("gsMsg").textContent = ""; return; }
       const ed = e.target.closest("[data-gsed]");
       if (ed) { editGoal(ed.dataset.gsed); return; }
       const dl = e.target.closest("[data-gsdel]"); if (!dl) return;
       if (state.gsArm !== dl.dataset.gsdel) { state.gsArm = dl.dataset.gsdel; renderGoalSettings(); return; }
-      state.gsArm = null; if (state.gsEdit === dl.dataset.gsdel) reset(); const gone = goalsAll().find(g => g.id === dl.dataset.gsdel); saveSettingsPatch({ goals: goalsAll().filter(g => g !== gone), ...(gone && gone.type === "hm" && gone.to >= todayKey() ? { racePrep: null } : {}) }, "Cíl smazán");
+      state.gsArm = null; if (state.gsEdit === dl.dataset.gsdel) reset(); const gone = goalsAll().find(g => g.id === dl.dataset.gsdel); saveSettingsPatch({ goals: goalsAll().filter(g => g !== gone), ...(gone && gone.type === "hm" && gone.to >= todayKey() ? NORACE : {}) }, "Cíl smazán");
     });
     const upd = (id, f, msg) => saveSettingsPatch({ goals: goalsAll().map(g => g.id === id ? { ...g, ...f(g) } : g) }, msg);
     const kcalBtn = e => {
+      if (e.target.closest("[data-gadd]")) { openGoals(); return; }
       const ge = e.target.closest("[data-gedit]"); if (ge) { openGoals(ge.dataset.gedit); return; }
       if (e.target.closest("[data-gprep]")) { show("coach"); setTimeout(() => $("tcPrep").scrollIntoView({ block: "start" }), 50); return; }
       const dn = e.target.closest("[data-gdone]"); if (dn) { upd(dn.dataset.gdone, g => ({ done: !g.done, doneAt: g.done ? null : todayKey() }), "Uloženo ✓"); return; }
       const cu = e.target.closest("[data-gcur]"); if (cu) { const inp = cu.parentElement.querySelector("[data-gcin]"), v = num(inp && inp.value); if (v == null) return; upd(cu.dataset.gcur, () => ({ cur: v, curAt: todayKey() }), "Stav zapsán ✓"); return; }
       const b = e.target.closest("[data-gkcal]"); if (!b) return; const v = Number(b.dataset.gkcal); saveSettingsPatch({ kcalTarget: v, kcalChangedAt: todayKey() }, "Cíl kalorií: " + nf0.format(v) + " kcal ✓"); };
-    $("goalCard").addEventListener("click", kcalBtn); $("goalOv").addEventListener("click", kcalBtn);
+    $("goalCard").addEventListener("click", kcalBtn); $("goalOv").addEventListener("click", kcalBtn); $("tcPrep").addEventListener("click", kcalBtn);
     $("goalCard").addEventListener("click", e => { const b = e.target.closest("[data-wgdone]"); if (b) wgToggle(mondayOf(todayKey()), Number(b.dataset.wgdone)); });
     $("goalOvSet").onclick = () => openGoals();
-  }
-
-  // ---------- hero: cesta na cílovou váhu ----------
-  function renderHeroGoal() {
-    const s = state.settings, gw = goalWeight(todayKey());
-    if (gw) {
-      const gi = goalInfo(gw, todayKey());
-      $("hgTgt").textContent = fmtKg(gw.target) + " kg do " + fmtDay(gw.to);
-      $("hgNow").textContent = gi.now != null ? "Ø " + nf1.format(gi.now) + " kg" : "zatím bez vážení";
-      $("hgBar").style.width = Math.max(gi.pct * 100, 2).toFixed(1) + "%"; return;
-    }
-    const now = avg7(state.key) ?? lastWeight(), start = s.startWeight ?? firstWeight();
-    $("hgTgt").textContent = "cesta na " + nf0.format(s.targetWeight) + " kg";
-    if (now == null) { $("hgNow").textContent = "zatím bez vážení"; $("hgBar").style.width = "0%"; return; }
-    $("hgNow").textContent = nf1.format(now) + " kg";
-    const pct = start != null && s.targetWeight > start ? Math.max(0, Math.min(1, (now - start) / (s.targetWeight - start))) : 0;
-    $("hgBar").style.width = Math.max(pct * 100, 2).toFixed(1) + "%";
   }
 
   // ---------- energie 1–5 ----------
@@ -893,13 +905,14 @@
     if (!m) { const x = Number(s.replace(",", ".")); return isFinite(x) && x > 0 ? Math.round(x * 60) : null; }
     return (Number(m[1] || 0) * 3600) + Number(m[2]) * 60 + Number(m[3]);
   };
-  // cílový čas půlmaratonu: 1:55, 1.55.00, 1 55, 155, 15500 i 115 (minut) → sekundy
-  const parseRace = t => {
-    let p = String(t || "").match(/\d+/g); if (!p) return null;
-    if (p.length === 1) { const d = p[0], hm = d.slice(0, -2) + ":" + d.slice(-2); p = d.length >= 5 ? [d.slice(0, -4), d.slice(-4, -2), d.slice(-2)] : d.length === 4 ? [d.slice(0, 2), d.slice(2)] : d.length === 3 && Number(d.slice(-2)) < 60 && Number(d[0]) * 60 + Number(d.slice(-2)) >= 80 ? hm.split(":") : ["0", d, "0"]; if (d.length === 4 && Number(p[0]) < 4) p = [p[0], p[1]]; }
-    p = p.map(Number); if (p.length === 2) p = p[0] <= 4 ? [p[0], p[1], 0] : [0, p[0], p[1]];
-    if (p.length !== 3 || p[2] > 59 || (p[0] && p[1] > 59)) return null;
-    const sec = p[0] * 3600 + p[1] * 60 + p[2]; return sec >= 3600 && sec <= 14400 ? sec : null;
+  // cílový čas na danou vzdálenost: 1:55, 1.55.00, 1 55, 155, 15500, 115 (minut), u 5 km 25.00 i 25 → sekundy; víc možností = ta s rozumným tempem
+  const parseRace = (t, km = HM_KM) => {
+    const p = String(t || "").match(/\d+/g), c = []; if (!p || !km) return null;
+    const add = (h, m, s) => { h = Number(h); m = Number(m); s = Number(s); if (s < 60 && (!h || m < 60)) c.push(h * 3600 + m * 60 + s); };
+    if (p.length === 3) add(p[0], p[1], p[2]);
+    else if (p.length === 2) { add(p[0], p[1], 0); add(0, p[0], p[1]); }
+    else if (p.length === 1) { const d = p[0], x = d.slice(0, -2), y = d.slice(-2); if (d.length <= 3) add(0, d, 0); if (d.length === 3 || d.length === 4) { add(x, y, 0); add(0, x, y); } if (d.length > 4) add(d.slice(0, -4), d.slice(-4, -2), y); }
+    const ok = c.filter(s => s / km >= 150 && s / km <= 720); return ok.length ? ok.reduce((a, s) => Math.abs(s / km - 300) < Math.abs(a / km - 300) ? s : a) : null;
   };
   // „1.32“ u 16 km = 1:32 h, ne minuta a půl
   const fixDur = (sec, km) => sec && km && sec / km < 120 && sec * 60 / km < 900 ? sec * 60 : sec;
@@ -938,7 +951,7 @@
     const gym = []; for (let i = -3; i <= PLAN_AHEAD_DAYS; i++) { const k = addDays(tk, i), p = planOf(k); if (p.type === "gym") gym.push({ datum: k, den: DAYS_SHORT[parseKey(k).getDay()], co: p.label }); }
     const r = readiness(tk);
     for (let i = 7; i >= 0; i--) { const m = addDays(mondayOf(tk), -7 * i), w = runWeekKm(m); if (w.n) weeks[m] = { km_celkem: w.km, z_toho_ranni_km: w.mkm, behu: w.n }; }
-    return { profile: s.runProfile || "", data: { dnes: tk, den_zavodu: s.hmDate || null, cil_cas: fmtRace(hmGoalSec()), trenujeme_na_cas: fmtRace(raceTargetSec()) + " (o 2 % rychleji než cíl = rezerva)", priprava: prep ? { od: prep.from, stav: vr.t + ". " + vr.s, splneno_km_proc: vr.kept, behu: vr.n + "/" + vr.of, tydny_plan_vs_skutecnost: prep.base.filter(b => b.mon < mondayOf(tk)).map(b => ({ tyden: b.mon, plan_km: b.km, skutecne_km: runWeekKm(b.mon, null, false).km })) } : "plán k závodu zatím není založený", bolest_ted: pn ? { od: pn.k, stupen: pn.lvl === 2 ? "silná: stop běhu" : "mírná: kratší a lehké běhy" } : "žádná hlášená", trat_zavodu: s.hmCourse || null, plan_do_zavodu: (rp => rp ? rp.map(w => ({ tyden_od: w.mon, faze: PHASES[w.phase].name, typ: w.type, kontrolni_beh: w.test || undefined, km_hlavni_behy: w.km, nejdelsi_beh_km: w.long, poznamka: w.type === "závod" ? "km bez závodu" : undefined })) : null)(racePlan(tk)), vaha: lastWeight(), pripravenost_dnes: r ? r.score + "/100 – " + r.why : null, faze_pripravy: (ph => ph ? { faze: ph.name, do_zavodu_dni: ph.days, cil_behu: ph.goal, gym: ph.gym, kvalitnich_behu_tydne_max: ph.q ?? 1 } : null)(racePhase(tk)), pauzy: pausesAll().filter(p => !p.to || p.to >= addDays(tk, -60)).map(p => ({ typ: PAUSE_NAME[p.type], od: p.from, do: p.to || "trvá", ...(p.type === "visit" ? { jidlo_odhadem: Object.keys(state.days).filter(x => x >= p.from && x <= p.to && state.days[x].visitFood).map(x => x + " " + VISIT_FOOD[state.days[x].visitFood]).join(", ") || undefined } : {}) })), beh_km_po_tydnech: weeks, ranni_behy: "Ranní běhy (návyk) jsou od 7. 12. 2026 zrušené. Starší zapsané ranní běhy jsou v historii ", stav: coachState(tk), pamet_trenera: coachData().mem.map(m => m.t), denik_rad: coachData().log.slice(-15).map(l => ({ datum: l.day, rada: l.text, dodrzel: l.followed == null ? "nevím" : l.followed ? "ano" : "ne" })), behy: runs, regenerace: recovery, gym_dny: gym, ...extra } };
+    return { profile: s.runProfile || "", data: { dnes: tk, den_zavodu: s.hmDate || null, cil_cas: s.hmDate ? fmtRace(hmGoalSec()) : null, trenujeme_na_cas: s.hmDate ? fmtRace(raceTargetSec()) + " (o 2 % rychleji než cíl = rezerva)" : null, priprava: prep ? { od: prep.from, stav: vr.t + ". " + vr.s, splneno_km_proc: vr.kept, behu: vr.n + "/" + vr.of, tydny_plan_vs_skutecnost: prep.base.filter(b => b.mon < mondayOf(tk)).map(b => ({ tyden: b.mon, plan_km: b.km, skutecne_km: runWeekKm(b.mon, null, false).km })) } : "plán k závodu zatím není založený", bolest_ted: pn ? { od: pn.k, stupen: pn.lvl === 2 ? "silná: stop běhu" : "mírná: kratší a lehké běhy" } : "žádná hlášená", trat_zavodu: s.hmCourse || null, plan_do_zavodu: (rp => rp ? rp.map(w => ({ tyden_od: w.mon, faze: PHASES[w.phase].name, typ: w.type, kontrolni_beh: w.test || undefined, km_hlavni_behy: w.km, nejdelsi_beh_km: w.long, poznamka: w.type === "závod" ? "km bez závodu" : undefined })) : null)(racePlan(tk)), vaha: lastWeight(), pripravenost_dnes: r ? r.score + "/100 – " + r.why : null, faze_pripravy: (ph => ph ? { faze: ph.name, do_zavodu_dni: ph.days, cil_behu: ph.goal, gym: ph.gym, kvalitnich_behu_tydne_max: ph.q ?? 1 } : null)(racePhase(tk)), pauzy: pausesAll().filter(p => !p.to || p.to >= addDays(tk, -60)).map(p => ({ typ: PAUSE_NAME[p.type], od: p.from, do: p.to || "trvá", ...(p.type === "visit" ? { jidlo_odhadem: Object.keys(state.days).filter(x => x >= p.from && x <= p.to && state.days[x].visitFood).map(x => x + " " + VISIT_FOOD[state.days[x].visitFood]).join(", ") || undefined } : {}) })), beh_km_po_tydnech: weeks, ranni_behy: "Ranní běhy (návyk) jsou od 7. 12. 2026 zrušené. Starší zapsané ranní běhy jsou v historii ", stav: coachState(tk), pamet_trenera: coachData().mem.map(m => m.t), denik_rad: coachData().log.slice(-15).map(l => ({ datum: l.day, rada: l.text, dodrzel: l.followed == null ? "nevím" : l.followed ? "ano" : "ne" })), behy: runs, regenerace: recovery, gym_dny: gym, ...extra } };
   }
   // návrh týdne → náhled v okně „Běhy na týden“ → Rozložit do dní
   async function coachPlanWeek() {
@@ -1131,7 +1144,7 @@
     return {
       dnes: k, den: DAYS_CS[parseKey(k).getDay()],
       beh: f ? { forma_vdot: r1(f.vdot), zdroj: !f.solid ? "jen lehké běhy: odhad je hodně pod skutečnou formou, časy na závod z něj neříkej" : f.src === "test" ? "test/závod na plno " + f.from : "nejlepší trénink " + f.from + " (skutečná forma bude spíš vyšší)", trend_vdot_5_tydnu: r1(f.trend),
-        odhad_pulmaraton: fmtRace(f.hm), cil_pulmaraton: fmtRace(f.goal), vdot_potrebne_na_cil: r1(f.goalVdot), odhad_10km: fmtRace(f.tenK), odhad_5km: fmtRace(f.fiveK),
+        odhad_pulmaraton: fmtRace(f.hm), cil_pulmaraton: state.settings.hmDate ? fmtRace(f.goal) : null, vdot_potrebne_na_cil: state.settings.hmDate ? r1(f.goalVdot) : null, odhad_10km: fmtRace(f.tenK), odhad_5km: fmtRace(f.fiveK),
         tempa: { lehce: fp(f.paces.E[0]) + "–" + fp(f.paces.E[1]), maraton: fp(f.paces.M), pulmaraton: fp(f.paces.HM), tempovy_prah: fp(f.paces.T), intervaly: fp(f.paces.I) } } : "zatím žádný zapsaný běh s časem (aspoň 3 km)",
       aerobni_forma: A.aer ? { tempo_pri_tepu_150: fmtPace(A.aer.now), pred_3_az_9_tydny: A.aer.was ? fmtPace(A.aer.was) : null, zmena_s_na_km: A.aer.diff != null ? Math.round(A.aer.diff) : null } : null,
       lehce_vs_tvrde_28_dni: A.eh ? { lehce_procent_casu: A.eh.easy, behu: A.eh.n, tvrdych: A.eh.hardN, cil: "80 % lehce" } : null,
@@ -1368,7 +1381,7 @@
     $("runRecs").innerHTML = n3("5 km", b5 ? rt(b5, 5) : "—", sub(b5)) + n3("10 km", b10 ? rt(b10, 10) : "—", sub(b10)) + (b21 ? n3("Půlka", rt(b21, HM_KM), sub(b21)) : "") + n3("Nejdelší", longest ? nf1.format(longest.l.km) + " km" : "—", longest ? fmtShort(longest.k) : "zatím nic");
     $("runList").innerHTML = all.length ? all.slice(-6).reverse().map(x => `<li><div class="sp"><span>${DAYS_SHORT[parseKey(x.k).getDay()]} ${fmtShort(x.k)}${x.m ? " <em>ranní</em>" : ""}${x.l.max ? " <em>na plno</em>" : ""}</span><span>${x.l.feel ? FEEL[x.l.feel] : ""}</span></div><div class="n4"><b class="bignum">${x.l.km ? nf1.format(x.l.km) : "—"}<small>km</small></b>${[["tempo", fmtPace(paceOf(x.l)).replace("/km", "")], ["čas", fmtDur(x.l.sec)], ["tep", x.l.hr]].map(v => `<div><small>${v[0]}</small><b>${v[1] || "—"}</b></div>`).join("")}</div></li>`).join("") : `<li class="empty">Zatím nic.</li>`;
     const f = runFitness(tk), ae = aerobic(tk);
-    $("runTiles").innerHTML = `<div class="card tile"><span class="tl">Odhad půlky</span><span class="tv">${f && f.solid ? fmtRace(f.hm) : "—"}</span><em>${f && f.solid ? "cíl " + fmtRace(hmGoalSec()) : "čeká na běh naplno"}</em></div><div class="card tile"><span class="tl">Tempo v klidu</span><span class="tv">${ae ? fmtPace(ae.now) : "—"}</span><em>${ae ? (ae.diff == null || Math.abs(ae.diff) < 1 ? "při tepu 150" : `<span class="wchg ${ae.diff <= 0 ? "good" : "warn"}">${Math.round(Math.abs(ae.diff))} s ${ae.diff <= 0 ? "rychleji" : "pomaleji"}</span> při tepu 150`) : "zapisuj tep"}</em></div>`;
+    $("runTiles").innerHTML = `<div class="card tile"><span class="tl">Odhad půlky</span><span class="tv">${f && f.solid ? fmtRace(f.hm) : "—"}</span><em>${f && f.solid ? (state.settings.hmDate ? "cíl " + fmtRace(hmGoalSec()) : "půlmaraton teď") : "čeká na běh naplno"}</em></div><div class="card tile"><span class="tl">Tempo v klidu</span><span class="tv">${ae ? fmtPace(ae.now) : "—"}</span><em>${ae ? (ae.diff == null || Math.abs(ae.diff) < 1 ? "při tepu 150" : `<span class="wchg ${ae.diff <= 0 ? "good" : "warn"}">${Math.round(Math.abs(ae.diff))} s ${ae.diff <= 0 ? "rychleji" : "pomaleji"}</span> při tepu 150`) : "zapisuj tep"}</em></div>`;
   }
 
   // ---------- ranní běh (návyk rannibeh): day.morningRun = {km, sec, hr, note, extra, fromPhoto} ----------
@@ -1996,13 +2009,13 @@
   // Trenér → karta závodu
   function renderPrep() {
     const tk = todayKey(), box = $("tcPrep"), prep = racePrep(), race = state.settings.hmDate;
-    if (box.contains(document.activeElement) && document.activeElement.tagName === "INPUT") return;
-    if (!prep || race < tk || state.prepEdit) {
-      box.innerHTML = `<div class="th"><p class="q">${prep && race >= tk ? "Změnit cíl" : "Cesta k závodu"}</p></div><p class="hint" style="margin:0 0 10px">Řekni, kam míříš. Plán postavím od toho, kolik teď opravdu běháš, až do dne závodu. Po každém běhu a každé pauze se sám přepočítá.</p>
-        <div class="fields"><div class="field"><label for="rpDate">Den závodu</label><input id="rpDate" type="date" value="${race || ""}"></div><div class="field"><label for="rpGoal">Cílový čas</label><input id="rpGoal" type="text" inputmode="numeric" placeholder="1:55:00" value="${fmtRace(hmGoalSec())}"></div>
-        <div class="field full"><label for="rpCourse">Trať</label><input id="rpCourse" type="text" maxlength="300" placeholder="třeba kopce, les, asfalt" value="${esc(state.settings.hmCourse || "")}"></div></div>
-        <div class="row" style="margin-top:12px"><button type="button" class="btn" data-prep="build">Postavit plán</button>${prep && race >= tk ? '<button type="button" class="btn ghost" data-prep="cancel">Zrušit</button>' : ""}</div>
-        <p class="hint" id="rpErr" style="margin:8px 0 0">Nahradí běhy, které máš teď naplánované dopředu. Odběhané běhy zůstanou.</p>`;
+    const runs = goalSort(goalLive(tk).filter(isRun)), hm = runs.find(g => g.type === "hm" && g.to >= tk);
+    if (!prep || race < tk) {
+      const days = race && race >= tk ? daysBetween(tk, race) : null;
+      box.innerHTML = `<p class="q">Cíl běhu</p>` + (days != null
+        ? `<p class="hint" style="margin:0 0 12px">Půlmaraton za ${days} ${dni(days)}, cíl ${fmtRace(hmGoalSec())}. ${days >= 14 ? "Plán po týdnech ještě nemáš. Nahradí běhy, které máš naplánované dopředu." : "Do závodu je míň než 2 týdny, plán už nestavím. Běhej lehce a odpočívej."}</p>${days >= 14 ? '<button type="button" class="btn" data-prep="build">Postavit plán</button>' : ""}`
+        : runs.length ? `<div class="goalcard">${runs.map(g => goalRow(g, tk)).join("")}</div><p class="hint" style="margin:10px 0 0">Plán po týdnech umím zatím jen na půlmaraton.</p>`
+          : `<p class="hint" style="margin:0 0 12px">Zatím žádný. Přidej vzdálenost, čas a den. Na půlmaraton ti rovnou postavím plán po týdnech.</p><button type="button" class="btn" data-prep="add">Přidat cíl běhu</button>`);
       return;
     }
     const f = runFitness(tk), v = raceVerdict(tk), days = daysBetween(tk, race), mon = tk < prep.from ? prep.from : mondayOf(tk), tot = weeksTo(prep.from, race) + 1, i = tot - weeksTo(mon, race), w = planWeek(mon), pn = painState(tk);
@@ -2014,22 +2027,18 @@
       <p class="wsub">Týden ${i} z ${tot} · ${esc(PHASES[w.phase].name)} · ${nf1.format(w.km)} km</p><ul class="rweek">${rows}</ul>
       ${v.kept != null ? `<p class="hint" style="margin:8px 0 0">Od začátku přípravy: ${v.kept} % plánovaných km, ${v.n} z ${v.of} běhů.</p>` : ""}
       <details class="det"><summary>Všechny týdny do závodu</summary><ul class="raceplan">${raceWeeksHtml(mon)}</ul></details>
-      <button type="button" class="linkbtn" data-prep="edit">Změnit cíl</button>`;
+      <button type="button" class="linkbtn" data-prep="edit" data-id="${hm ? hm.id : ""}">Upravit cíl</button>`;
     const past = prep.base.filter(b => b.mon < mon).map(b => ({ m: b.mon, km: runWeekKm(b.mon, null, false).km })), next = (racePlan(mon) || []).map(x => ({ m: x.mon, km: x.km }));
     weekBars($("tcKm"), past.concat(next).map(x => ({ m: x.m, parts: [{ v: x.km, fill: "var(--good)" }], label: x.km ? nf0.format(x.km) : "" })), { min: 10, cur: past.length, aria: "Km po týdnech až do závodu" });
   }
   function bindPrep() {
-    $("tcPrep").addEventListener("change", e => { if (e.target.id !== "rpGoal") return; const s = parseRace(e.target.value); if (s) e.target.value = fmtRace(s); });
     $("tcPrep").addEventListener("click", e => {
       const d = e.target.closest("[data-prepday]"); if (d) { flushSave(); state.key = d.dataset.prepday; state.formKey = null; show("today"); setTimeout(() => $("trainCard").scrollIntoView({ block: "start" }), 50); return; }
       const b = e.target.closest("[data-prep]"); if (!b) return; const a = b.dataset.prep;
-      if (a === "edit") state.prepEdit = true; else if (a === "cancel") state.prepEdit = false; else if (a === "painok") { painClear(); showSave("Super, jedeme dál podle plánu ✓"); }
-      else {
-        const race = $("rpDate").value, goal = parseRace($("rpGoal").value), min = addDays(todayKey(), 14);
-        if (!race || race < min) { $("rpErr").textContent = "Závod musí být aspoň za 2 týdny."; return; }
-        if (!goal) { $("rpErr").textContent = "Tomu času nerozumím. Napiš třeba 1.55.00."; return; }
-        state.prepEdit = false; b.blur(); buildRacePrep(race, goal, $("rpCourse").value.trim().slice(0, 300));
-      }
+      if (a === "edit") { openGoals(b.dataset.id || null); return; }
+      if (a === "add") { openGoals(null, "run"); return; }
+      if (a === "painok") { painClear(); showSave("Super, jedeme dál podle plánu ✓"); }
+      else buildRacePrep(state.settings.hmDate, hmGoalSec(), state.settings.hmCourse || "");
       renderPrep();
     });
   }
@@ -2419,7 +2428,7 @@
       <div class="hint">Tečky = denní vážení · čára = průměr 7 dní (vyhlazuje výkyvy vody a jídla)</div>`;
   }
   function renderWeightCard() {
-    const s = state.settings, tk = todayKey();
+    const tk = todayKey();
     let range = state.wRange;
     if (!range) { try { range = localStorage.getItem("tvt-wrange"); } catch (e) { range = null; } }
     if (!["28", "90", "all"].includes(range)) range = "90";
@@ -2436,7 +2445,7 @@
       const w = (state.days[k] || {}).weight;
       if (w != null) { pts.push({ x: i, y: w, k }); const a = avg7(k); if (a != null) aPts.push({ x: i, y: a }); }
     }
-    $("wChart").innerHTML = weightChart(pts, aPts, s.targetWeight, $("wChart").clientWidth, n, n <= 120 ? mondays : [], from);
+    $("wChart").innerHTML = weightChart(pts, aPts, (goalWeight(tk) || {}).target, $("wChart").clientWidth, n, n <= 120 ? mondays : [], from);
     // aktuální stav
     const now = avg7(tk), cw = weekWeight(mondayOf(tk), tk), cc = weekChange(cw.ch);
     $("wNow").innerHTML = now != null ? nf1.format(now) + "<small>kg · Ø 7 dní</small>" : "—";
@@ -2481,7 +2490,6 @@
   // ---------- OVERVIEW ----------
   function renderOverview() {
     const s = state.settings, tk = todayKey();
-    $("tgtW").textContent = nf0.format(s.targetWeight);
     const cur = avg7(tk), prev = avg7(addDays(tk, -7));
     const nowW = weightsBetween(addDays(tk, -6), tk), prevW = weightsBetween(addDays(tk, -13), addDays(tk, -7));
     let rate = null;
@@ -2512,17 +2520,6 @@
     renderYearMap();
     renderStrength();
     renderRecords();
-
-    const start = s.startWeight ?? firstWeight(), now = cur ?? lastWeight();
-    if (start != null && now != null && s.targetWeight > start) {
-      const pct = Math.max(0, Math.min(1, (now - start) / (s.targetWeight - start)));
-      $("goalBar").style.width = (pct * 100).toFixed(1) + "%";
-      $("goalTxt").textContent = nf1.format(now) + " / " + nf0.format(s.targetWeight) + " kg · zbývá " + nf1.format(Math.max(0, s.targetWeight - now));
-      if (rate != null && rate > 0.05 && now < s.targetWeight) {
-        const wk = (s.targetWeight - now) / rate; const eta = parseKey(addDays(tk, Math.round(wk * 7)));
-        $("etaTxt").textContent = "Při současném tempu: " + eta.toLocaleDateString("cs-CZ", { day: "numeric", month: "long", year: "numeric" });
-      } else $("etaTxt").textContent = start != null ? "Start: " + nf1.format(start) + " kg" : "";
-    } else { $("goalBar").style.width = "0%"; $("goalTxt").textContent = now != null ? nf1.format(now) + " kg" : "—"; $("etaTxt").textContent = "Doplň startovní váhu v Nastavení."; }
 
     // week
     const mon = mondayOf(tk);
@@ -2664,7 +2661,7 @@
     const r = rateAt(k), sg = v => (v >= 0 ? "+" : "−") + nf1.format(Math.abs(v)) + " kg";
     const gw = goalWeight(k);
     goalLive(k).forEach(g => { const gi = goalInfo(g, k); if (gi.st !== "behind" || k > g.to) return; const kc = goalKcal(g, k, gi);
-      probs.unshift({ id: "tgoal-" + g.id + "-" + mondayOf(k), lvl: gi.behind > (g.type === "weight" ? 1 : gi.tgt * 0.05) ? "bad" : "warn", t: "Cíl " + goalName(g) + ": pozadu", s: g.type === "weight" ? (kc && kc.delta ? "Jez ~" + nf0.format(kc.to) + " kcal denně, jinak to do " + fmtDay(g.to) + " nedáš." : "Do " + fmtDay(g.to) + " potřebuješ " + nf1.format(gi.need) + " kg týdně. Každý den plné kalorie.") : "Do " + fmtDay(g.to) + " zbývá " + gi.left + " " + dni(gi.left) + ". " + (g.type === "custom" ? "Potřebuješ +" + fmtKg(Math.round(gi.need * 10) / 10) + (g.unit ? " " + g.unit : "") + " týdně." : g.type === "hm" ? "Drž plán trenéra a nevynechávej běhy." : "Každý trénink aspoň +1 opakování.") }); });
+      probs.unshift({ id: "tgoal-" + g.id + "-" + mondayOf(k), lvl: gi.behind > (g.type === "weight" ? 1 : gi.tgt * 0.05) ? "bad" : "warn", t: "Cíl " + goalName(g) + ": pozadu", s: g.type === "weight" ? (kc && kc.delta ? "Jez ~" + nf0.format(kc.to) + " kcal denně, jinak to do " + fmtDay(g.to) + " nedáš." : "Do " + fmtDay(g.to) + " potřebuješ " + nf1.format(gi.need) + " kg týdně. Každý den plné kalorie.") : "Do " + fmtDay(g.to) + " zbývá " + gi.left + " " + dni(gi.left) + ". " + (g.type === "custom" ? "Potřebuješ +" + fmtKg(Math.round(gi.need * 10) / 10) + (g.unit ? " " + g.unit : "") + " týdně." : isRun(g) ? "Nevynechávej běhy." : "Každý trénink aspoň +1 opakování.") }); });
     if (gw) { /* tempo hlídá cíl s termínem */ }
     else if (r != null && r < 0.25) probs.push({ id: "rate-slow", lvl: "warn", t: "Nabíráš pomalu: " + sg(r) + " za týden", s: "Přidej zhruba 200 kcal denně." });
     else if (r != null && r > 0.5) probs.push({ id: "rate-fast", lvl: "warn", t: "Nabíráš moc rychle: " + sg(r) + " za týden", s: "Uber zhruba 200 kcal, ať nenabíráš tuk." });
@@ -3305,7 +3302,7 @@ Na konec přidej tabulku mých posledních 10 běhů: datum, typ, km, čas, prů
     renderSleepPlan();
     if ($("histCard").open) renderHistory();
     $("s-startW").value = s.startWeight ?? ""; $("s-startD").value = s.startDate ?? "";
-    $("s-targetW").value = s.targetWeight ?? ""; $("s-kcal").value = s.kcalTarget ?? "";
+    $("s-kcal").value = s.kcalTarget ?? "";
     $("s-sleep").value = s.sleepTarget ?? ""; $("s-protkg").value = s.proteinPerKg ?? 2;
     renderExport();
   }
@@ -3315,7 +3312,7 @@ Na konec přidej tabulku mých posledních 10 běhů: datum, typ, km, čas, prů
     if (n) keys = keys.filter(k => k > addDays(tk, -n));
     const head = [
       "Ty vs. Ty – export dat (Marek). Rozeber mi trend váhy, kalorie, spánek, tréninky a návyky.",
-      `Cíle: váha ${s.targetWeight} kg (start ${s.startWeight ?? "?"} kg), ${s.kcalTarget} kcal/den, bílkoviny ${s.proteinPerKg || 2} g/kg, spánek ${s.sleepTarget} h, půlmaraton pod ${(s.hmGoal || "1:40:00").replace(/:00$/, "")} (${s.hmDate}). Objem: ideálně +0,25–0,5 kg/týden.` + (goalsAll().length ? " Cíle s termínem: " + goalsAll().map(g => goalName(g) + " do " + g.to).join(", ") + "." : ""),
+      `Cíle: start váhy ${s.startWeight ?? "?"} kg, ${s.kcalTarget} kcal/den, bílkoviny ${s.proteinPerKg || 2} g/kg, spánek ${s.sleepTarget} h. Objem: ideálně +0,25–0,5 kg/týden.` + (goalsAll().length ? " Cíle s termínem: " + goalsAll().map(g => goalName(g) + " do " + g.to).join(", ") + "." : ""),
       "Plán: Po tempo/intervaly, Út nohy, St hrudník+biceps+břicho, Čt chill run (volitelně), Pá záda+ramena+triceps, So long run, Ne celý hořejšek.",
       "",
       "datum;den;vaha_kg;kcal;bilkoviny_g;sacharidy_g;tuky_g;spat;vstal;spanek_h;energie_1_5;trenink;splneno;mobil;hygiena;bez_gauce;zapis;budik;kreatin;hlavni_cviky;trenink_detail;jidla;poznamka"
@@ -3330,7 +3327,7 @@ Na konec přidej tabulku mých posledních 10 běhů: datum, typ, km, čas, prů
   }
   function bindSettings() {
     $("saveSettings").onclick = () => {
-      const s = { startWeight: num($("s-startW").value), startDate: $("s-startD").value || null, targetWeight: num($("s-targetW").value) ?? 95,
+      const s = { startWeight: num($("s-startW").value), startDate: $("s-startD").value || null,
         kcalTarget: num($("s-kcal").value) ?? 4000, sleepTarget: num($("s-sleep").value) ?? 7, proteinPerKg: num($("s-protkg").value) ?? 2 };
       state.settings = { ...state.settings, ...s }; const sAll = state.settings;
       trackSave(store.saveSettings(sAll)).then(() => { $("setSaved").textContent = "Uloženo ✓"; setTimeout(() => $("setSaved").textContent = "", 1800); })
@@ -4061,7 +4058,7 @@ Na konec přidej tabulku mých posledních 10 běhů: datum, typ, km, čas, prů
     btn.disabled = true; msg.textContent = "Připravuji PDF…"; $("pdfShare").hidden = true;
     try {
       await loadScript("vendor/jspdf.umd.min.js?v=2.5.1");
-      await loadScript("pdf.js?v=20");
+      await loadScript("pdf.js?v=21");
       const data = reportData();
       if (!data.days.length) throw new Error("Za zvolené období nejsou žádná data.");
       const blob = await window.TVT_PDF.build(data);
@@ -4180,7 +4177,7 @@ Na konec přidej tabulku mých posledních 10 běhů: datum, typ, km, čas, prů
       state.userEmail = user.email && user.email.includes("@") ? user.email : "";
       $("acctTxt").textContent = DEMO ? "Demo režim: data jsou uložená jen v tomto prohlížeči. Po vložení Firebase configu se budou synchronizovat." : "Přihlášen: " + user.email;
       $("logoutBtn").hidden = DEMO;
-      store.watchSettings(s => { state.settings = normRace({ ...DEFAULT_SETTINGS, ...s }); state.settingsLoaded = true; seedKodex(); habitFromLink(); if (state.view !== "settings" && !(state.view === "notes" && document.activeElement && /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName))) renderCurrent(); });
+      store.watchSettings(s => { state.settings = normRace({ ...DEFAULT_SETTINGS, ...cleanGoals(s) }); state.settingsLoaded = true; seedKodex(); habitFromLink(); if (state.view !== "settings" && !(state.view === "notes" && document.activeElement && /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName))) renderCurrent(); });
       store.watchCoach(c => { state.coach = c; if (state.view === "coach" && !(document.activeElement && /^(INPUT|TEXTAREA)$/.test(document.activeElement.tagName) && document.activeElement.closest("#v-coach"))) renderCoachView(); });
       store.watchNotes(ns => { state.notes = ns; state.notesLoaded = true; seedKodex(); checkReminders(); if (state.view === "notes") renderNotes(); else if (state.view === "today") renderTaskBanner(); });
       store.watchDays(days => {

@@ -5,7 +5,7 @@ const errs = [], out = {}; const ok = (c, t, x) => { if (!c) errs.push('NESEDÍ:
   // 1) ai.js: co se skutečně pošle modelu
   const ai = fs.readFileSync(path.join(__dirname, '..', 'ai.js'), 'utf8'), win = {}; new Function('window', fs.readFileSync(path.join(__dirname, '..', 'znalosti.js'), 'utf8'))(win);
   const cut = (a, b) => ai.slice(ai.indexOf(a), ai.indexOf(b)), parts = new Function('window', cut('const COACH = `', 'const CHAT_TASK') + cut('function coachParts', 'const txt') + 'return coachParts;')(win)('ÚKOL', { profile: 'PROFIL-X', data: { a: 1 } }, 'NAVÍC'), all = parts.join('\n');
-  ok(win.COACH_KNOW.length === 10 && win.COACH_KNOW.every(k => k.pts.length >= 2 && /^https:/.test(k.url)), 'deset zdrojů'); win.COACH_KNOW.forEach(k => k.pts.forEach(p => ok(all.includes(p), 'zápisek v promptu', p))); ok(/PROFIL-X/.test(all) && /NAVÍC/.test(all), 'profil v promptu'); out.znaku = all.length;
+  ok(win.COACH_KNOW.length === 29 && win.COACH_KNOW.every(k => k.pts.length >= 2 && /^https:/.test(k.url)), '29 zdrojů'); win.COACH_KNOW.forEach(k => k.pts.forEach(p => ok(all.includes(p), 'zápisek v promptu', p))); ok(/PROFIL-X/.test(all) && /NAVÍC/.test(all), 'profil v promptu'); out.znaku = all.length;
   const b = await chromium.launch();
   const open = async (day, days, set) => { const c = await b.newContext({ viewport: { width: 390, height: 844 }, timezoneId: 'Europe/Prague' }), p = await c.newPage(); await p.clock.install({ time: new Date(day + 'T12:00:00') });
     p.on('pageerror', e => errs.push(e.message)); p.on('console', m => { if (m.type() === 'error' && !/TUNNEL|Failed to load/.test(m.text())) errs.push(m.text()); });
@@ -21,7 +21,7 @@ const errs = [], out = {}; const ok = (c, t, x) => { if (!c) errs.push('NESEDÍ:
   await p.view('coach'); await p.waitForTimeout(3400); const s1 = await p.get('tvt-settings'); out.tydny = s1.racePrep.base.map(x => x.km + '/' + x.long).join(', '); ok(s1.racePrep.v === 2 && s1.racePrep.base[0].km === 20 && s1.racePrep.base[1].km === 22, 'plán přepočítaný', s1.racePrep.base.slice(0, 3));
   const raw = await p.raw(); out.sobota = raw.pristich_7_dni.find(x => x.den === 'So').plan_behu; ok(/Long run · 8 km/.test(out.sobota) && /6 km/.test(raw.pristich_7_dni.find(x => x.den === 'Čt').plan_behu) && raw.upozorneni_planu_tydne.length === 0, 'týden 6 + 6 + 8', raw.pristich_7_dni);
   await p.locator('#tcPrep').screenshot({ path: SP + '/mz_plan.png' }); await p.click('[data-start="16"]'); await p.waitForTimeout(300); ok((await p.get('tvt-settings')).racePrep.base[0].km <= 16.5, 'jiný začátek'); await p.click('[data-start="20"]'); await p.waitForTimeout(300);
-  await p.click('#tcKnowCard summary'); ok((await p.locator('#tcKnow details').count()) === 10 && /10 zdrojů/.test(await p.innerText('#tcKnowN')), 'zdroje vidět'); await p.click('#tcKnow details >> nth=3'); await p.locator('#tcKnowCard').screenshot({ path: SP + '/mz_zdroje.png' });
+  await p.click('#tcKnowCard summary'); ok((await p.locator('#tcKnow details').count()) === 29 && /29 zdrojů/.test(await p.innerText('#tcKnowN')), 'zdroje vidět'); await p.click('#tcKnow details >> nth=3'); await p.locator('#tcKnowCard').screenshot({ path: SP + '/mz_zdroje.png' });
 
   // 3) Dnes nestíhám: přesunout na čtvrtek a vrátit, zkrátit, vynechat
   await p.view('today'); await p.click('[data-busy="open"]'); await p.locator('#trainCard').screenshot({ path: SP + '/mz_nestiham.png' }); ok(/čtvrtek/.test(await p.innerText('#busyBox')), 'nabídne čtvrtek'); await p.click('[data-busy="move"]'); await p.waitForTimeout(300);

@@ -119,6 +119,9 @@ Marek kromě běhu chodí 4× týdně do posilovny (plán dnů a cviky dostaneš
 - Nabírání: kalorie a bílkoviny podle stav.telo; při rostoucím běžeckém objemu připomeň, že musí jíst víc.
 - Dlouhý běh nesmí být o víc než zhruba 10 % delší než nejdelší za posledních 30 dní. První dva týdny po pauze jen lehce.
 - Co máš nastudované (NASTUDOVÁNO) je tvoje odbornost: opírej o to rady a když se to hodí, řekni jednou větou proč a od koho to je (např. „Nick Bare: …“). Co v tom není a nevíš, nevydávej za nastudované.
+- Když si zdroje odporují, platí pořadí: 1. bezpečí a bolest, 2. čísla a plán z appky, 3. Markova vlastní historie, 4. studie, 5. názor jednoho trenéra. Rady elity (dva tréninky denně, velké objemy, 5 a víc běhů týdně) nepřenášej, on má 3 běhy a 4× posilovnu.
+- Lehký běh kontroluj hlavně řečí: musí zvládnout mluvit. Tep je až druhý a tempo poslední. Rychlý trénink má skončit na 6 až 7 z 10; když napíše víc, řekni to a příště uber.
+- Buď trenér, ne encyklopedie: vyber jednu radu, která teď pomůže nejvíc. Podle zápisků hlídej i to, co ho brzdí (málo spánku, jídla, lehkých km, nebo moc tvrdé lehké běhy).
 - Jeho minulost máš v PROFILU a ve fakta_z_minulosti (rekordy, objemy, zranění, co fungovalo). Porovnávej s ní: co už dokázal, po jak dlouhé době a co ho tehdy zastavilo. Staré výkony neber jako dnešní formu.`;
 
 const CHAT_TASK = `Úkol: jsi v chatu s Markem. Navazuj na předchozí zprávy (historie), ať ví, že si pamatuješ, o čem jste mluvili. Odpovídej přímo na jeho poslední zprávu, max 8 vět (u plánu klidně víc řádků), konkrétně podle jeho čísel. Když je zpráva k určitému běhu (otazka_k_behu), řeš hlavně ten běh.
@@ -146,7 +149,7 @@ Vrať POUZE JSON: {"answer":"odpověď"}`;
 function coachParts(task, ctx, extra) {
   const parts = [COACH, task];
   const know = window.COACH_KNOW || [];
-  if (know.length) parts.push("NASTUDOVÁNO (tvoje zápisky z podcastů a studií):\n" + know.map(k => k.who + " – " + k.t + ":\n" + k.pts.map(p => "- " + p).join("\n")).join("\n"));
+  if (know.length) parts.push("NASTUDOVÁNO (tvoje zápisky z podcastů, článků a studií):\n" + know.map(k => k.who + " – " + k.t + ":\n" + k.pts.map(p => "- " + p).join("\n")).join("\n"));
   parts.push("PROFIL BĚŽCE (od jeho dosavadního trenéra):\n" + (ctx.profile || "(profil zatím chybí – buď konzervativní)"));
   parts.push("DATA Z APLIKACE:\n" + JSON.stringify(ctx.data));
   if (extra) parts.push(extra);

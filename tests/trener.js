@@ -37,8 +37,7 @@ const { chromium } = require('playwright'); const SP = process.env.OUT;
   await p.fill('#tcIn', 'Co mám dělat zítra? Mám v plánu tempo.'); await p.click('#tcSend'); await p.waitForTimeout(700);
   await p.fill('#tcIn', 'Po dlouhém běhu mě bolí lýtko.'); await p.press('#tcIn', 'Enter'); await p.waitForTimeout(700);
   const chat1 = await p.$$eval('#tcChat .tmsg', ms => ms.map(m => m.className.split(' ')[1] + ': ' + m.querySelector('p').innerText.slice(0, 140)));
-  const pend = await p.textContent('#tcMemPend');
-  await p.click('[data-memok]'); await p.waitForTimeout(300);
+  const pend = await p.evaluate(() => { const c = JSON.parse(localStorage.getItem('tvt-coach')); return c.mem.map(m => m.t).join('|'); }); // ukládá se samo
   const mem = await p.textContent('#tcMemList');
   await p.click('[data-logok]'); await p.waitForTimeout(200);
   const log = await p.evaluate(() => document.getElementById('tcLog').innerText);

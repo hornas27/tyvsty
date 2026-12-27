@@ -24,6 +24,14 @@ Osobní PWA tracker Marka (váha, kcal, bílkoviny, spánek, energie, trénink a
 - Firestore pravidla: přístup jen vlastník (anonymně 403 – ověřeno).
 
 ## Důležité části app.js
+- **Trenér s mozkem a váha s přepínačem (v64, má přednost před staršími popisy níže):**
+  - **Znalosti** `znalosti.js` = `window.COACH_KNOW` (10 zdrojů: Nick Bare, Alex Viada, Marathon Handbook, Running Channel, Strength Running, studie BJSM; vlastní zápisky, žádné citace). Jdou s každou otázkou do AI (`coachParts` v ai.js) a ukazují se v Trenérovi „Z čeho trenér čerpá“ (`#tcKnowCard`). Nový zdroj = přidat položku sem a zvýšit `?v=`.
+  - **Historie běžce:** `RUN_PROFILE_PROMPT` (13 bodů) → odpověď Gemini do Nastavení → Běžecký trenér (`settings.runProfile`, max 60 000 znaků) → `TVT_AI.profileFacts` vytáhne čísla → Marek potvrdí → `settings.runFacts` {age, hrMax, hrRest, easyHr, easyPace, records[{km, sec, date}], longest, bestWeekKm, usualWeekKm, injuries, works, avoid}. `factRuns` = rekordy do 200 dní s −4 % jako odhad formy, dokud není test na plno (`src: "drive"`); `easyHrTop` = strop tepu na lehký běh.
+  - **Plán** `racePlan`: po pauze `RAMP` 1 / 1,1 / 1,25 / 1 × `startKm()` (`settings.runStart`, výchozí 20; výběr `#tcStart`) = 20, 22, 25, 20 km, první 2 týdny lehce, 4. týden kontrolní běh. Stupeň se posune jen po splněném týdnu (≥ 70 %), 2 prázdné týdny = od začátku. Pak +7 % až ~35 km, lehčí týden po 3 (a 4 týdny před závodem), dlouhý běh max `longCap` (+10 %, aspoň 1 km proti nejdelšímu za 4 týdny), strop 17 km. `racePrep.v = 2`, `refreshPrep` přepočítá základ od tohoto týdne.
+  - **Rozbor sám:** `autoReview` 20 s po posledním zápisu (km + čas + pocit/poznámka), `reviewOnOpen` po otevření appky. Když AI další běh jen ubere, uloží ho sama („Vrátit původní“), přidání km je vždy jen návrh.
+  - **Dnes nestíhám** `#busyBox`: 20 minut / přesunout / vynechat, `day.runCut` + `day.runSkip`, jde vrátit.
+  - Kouč navíc: `runjump-` (běh o víc než 10 % delší než za 30 dní), `fuel-` (víc km a váha neroste → kolik kcal přidat). Hlídač objemu se neozývá, když km sedí s plánem.
+  - **Váha** `#wCard`: přepínač `#wMode` Aktuální | Průměr (`localStorage["tvt-wmode"]`), jedno číslo, jeden graf (4 týdny), cíl vždy proti průměru; zbytek v „Detail“. Změna za týden je všude `rateAt` (7 dní proti předchozím 7), po kalendářních týdnech jen seznam v Detailu a týdenní kontrola.
 - **Nový vzhled (v59, má přednost před staršími popisy níže):** tmavé karty a kruhy (vzor Bevel), schválený návrh `design/nova-appka-navrh.src.html`.
   - Lišta: Dnes, Přehled, **+**, Trenér, Kalendář (Poznámky uvnitř). Nastavení = ikona nahoře `#openSet` (v testech místo záložky).
   - **Plus** `#plusBtn` → `#addSheet` (`ADD`, `bindSheets`): jídlo (vyfotit, galerie, popsat, ručně, oblíbená, **Jako včera** = `copyYesterday` se Zpět) a zápis (váha, spánek, energie, běh i v den gymu přes `state.rlOpen`, gym, úkol). Funguje z každé obrazovky (`toToday`, `goCard`).
@@ -84,7 +92,7 @@ Osobní PWA tracker Marka (váha, kcal, bílkoviny, spánek, energie, trénink a
 - `index.html` načítá `config.js?v=N`, `app.js?v=N`, `ai.js?v=N`, ikony `?v=N`. Při změně souboru **zvyš jeho `?v=`** (jinak telefon drží starý JS s novým HTML).
 - `sw.js`: `CACHE = "tvt-vN"` – **zvyš při každém nasazení**. Same-origin network-first, `ignoreSearch` fallback; `LIBS` (`tvt-libs-1`, gstatic firebase) cache-first a zůstává napříč verzemi.
 - `manifest.json` se v `index.html` odkazuje **bez** `?v=` (jinak se rozbije aktualizace WebAPK ikony).
-- Aktuálně: app.js v63, config v20, ai v28, `CACHE = "tvt-v66"`.
+- Aktuálně: app.js v64, znalosti.js v1, config v20, ai v29, `CACHE = "tvt-v67"`.
 
 ## Nasazení
 1. Změny + testy (níže) + lint.
@@ -102,7 +110,7 @@ node run.js poznamky     # jen vybrané
 VERBOSE=1 node run.js    # vypíše i JSON výstupy
 npm run lint             # eslint 8 (0 chyb; 2 staré warningy jsou ok)
 ```
-Scénáře: core, navyky-export, ukladani-flush, pretizeni-mapa-rekordy, fatal-vs-demo, poznamky, ukoly-pripominky, google-kalendar, prohozeni-treninku, vaha-cviky, cviky-presun, kouc, bilance, cviky-upravy, bezecky-trener, beh-hlidac, ranni-beh, pauza, zjednoduseni, priprava, disciplina, jidlo-ai, vzhled, kalendar, kruh, cile, budik, trener, system, zavod, navsteva, plus, cas-cile. Jsou to smoke testy (JSON výstup + kontrola chyb stránky), ne přesné asserty – po změně se podívej i na výstup a screenshoty v `tests/out/`.
+Scénáře: core, navyky-export, ukladani-flush, pretizeni-mapa-rekordy, fatal-vs-demo, poznamky, ukoly-pripominky, google-kalendar, prohozeni-treninku, vaha-cviky, cviky-presun, kouc, bilance, cviky-upravy, bezecky-trener, beh-hlidac, ranni-beh, pauza, zjednoduseni, priprava, disciplina, jidlo-ai, vzhled, kalendar, kruh, cile, budik, trener, system, zavod, navsteva, plus, cas-cile, mozek. Jsou to smoke testy (JSON výstup + kontrola chyb stránky), ne přesné asserty – po změně se podívej i na výstup a screenshoty v `tests/out/`.
 Nejdřív vytvoř `.gitignore` s `tests/node_modules/` a `tests/out/`, ať se to necommitne.
 
 ## Design (tmavé karty a kruhy, výchozí tmavý)

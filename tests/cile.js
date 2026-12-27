@@ -38,7 +38,7 @@ const { chromium } = require('playwright'); const SP = process.env.OUT;
   ok('po změně čeká týden', /Dej tomu týden/.test(await p.innerText('#goalToday')), await p.innerText('#goalToday'));
   // Přehled
   await p.click('nav.tabs button[data-view="overview"]'); await p.waitForTimeout(500);
-  const ov = await p.evaluate(() => ({ list: document.getElementById('goalOvList').innerText, rate: document.getElementById('rateStatus').innerText, ks: document.getElementById('kcalSuggest').hidden }));
+  const ov = await p.evaluate(() => ({ list: document.getElementById('goalOvList').innerText, rate: document.getElementById('rateStatus').textContent, ks: document.getElementById('kcalSuggest').hidden }));
   ok('Přehled', /Cíl\s*90 kg/.test(ov.list) && /Bench/i.test(ov.list) && /Na cíl potřebuješ \+0,5 kg\/týden/.test(ov.rate) && ov.ks, ov);
   await p.locator('#goalOv').screenshot({ path: SP + '/g3_prehled.png' });
   // úprava: termín 28. 2. → menší tempo; smazání cviku

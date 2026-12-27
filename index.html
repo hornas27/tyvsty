@@ -1255,6 +1255,13 @@ details.det>summary small::after{margin-left:6px}
 .drow{display:flex;align-items:center;gap:12px;width:100%;min-height:60px;padding:9px 12px;border:0;border-radius:16px;background:none;color:var(--ink);font:inherit;text-align:left;cursor:pointer}.drow i{flex:none;width:12px;height:12px;border-radius:50%}.drow b{flex:1;min-width:0;font-size:16px;font-weight:700}.drow b small{display:block;font-size:13.5px;font-weight:400;color:var(--soft)}.drow em{flex:none;font-style:normal;font-size:15px;font-weight:700}.drow.ok em{color:var(--good)}.drow.no em{color:var(--soft);font-weight:400}.drow.go{background:var(--in)}
 .goalrow b{font:700 15px var(--f-body)}.goalrow b span{font-size:inherit;color:inherit}.goalrow{align-items:baseline}
 .card textarea{background:var(--in);border:0;border-radius:14px;color:var(--ink)}
+/* váha s přepínačem, historie běžce, nestíhám */
+.wmode{margin-bottom:16px}.wmode button{min-height:44px;font-size:15px;font-weight:700}
+#wCard .wnow{font-size:60px;line-height:1.05}#wCard .wnow small{font-size:20px}.wsub1{font-size:15px;color:var(--soft);margin:4px 0 14px}.wsub1 .wchg{font-size:15px}
+.wgoal{display:flex;justify-content:space-between;gap:12px;font-size:15px;border-top:1px solid var(--line);padding-top:12px;margin-top:10px}.wgoal span{color:var(--soft)}
+#busyBox{margin-top:12px}#busyBox>.btn,.busyopt .btn{width:100%}.busyopt{display:grid;gap:8px}.busyopt .linkbtn{min-height:40px}
+#rpFacts{margin-top:16px}.rpf{list-style:none;margin:0 0 10px;padding:0}.rpf li{display:grid;grid-template-columns:110px 1fr 36px;gap:8px;align-items:center;border-top:1px solid var(--line);padding:6px 0;font-size:14.5px}.rpf span{color:var(--soft)}.rpf b{font-weight:500}.rpf .linkbtn{min-height:36px}
+.tknow{margin:0 0 8px;padding-left:18px;font-size:14.5px;line-height:1.45}.tknow li{margin:6px 0}#tcKnow a{color:var(--soft);font-size:14px}#tcKnow summary b{display:block;font-weight:700}#tcKnow summary small{color:var(--soft)}
 </style>
 </head>
 <body>
@@ -1409,6 +1416,7 @@ details.det>summary small::after{margin-left:6px}
         <ol class="exl" id="exList" hidden></ol>
         <div class="field" id="runField" hidden style="margin-top:12px"><p class="lbl" style="margin:0 0 6px">Plán běhu</p><div class="runplan" id="runPlanTxt"></div>
           <button type="button" class="todaylink" id="weekLink" style="margin:8px 0 0">Naplánovat celý týden (trenér nebo Gemini)</button></div>
+        <div id="busyBox" hidden></div>
         <div class="runlog" id="runLog" hidden>
           <div class="rlhead"><p class="wsub">Jak to dopadlo</p><button type="button" class="btn ghost sm" id="rlPhotoBtn">Ze screenshotu</button><input id="rl-photo" type="file" accept="image/*" multiple hidden></div>
           <div class="hint" id="rlExtra" hidden></div>
@@ -1422,6 +1430,7 @@ details.det>summary small::after{margin-left:6px}
           <div class="gstip" id="rlPain" hidden></div>
           <button type="button" class="rlmax" id="rlMax" aria-pressed="false">Na plno (test nebo závod)</button>
           <div class="row" style="margin-top:10px"><button type="button" class="btn" id="rlReview">Rozbor od trenéra</button><span class="hint" id="rlPace" style="margin:0"></span></div>
+          <div class="hint" id="rlAuto">Rozbor ti trenér napíše i sám, chvíli po vyplnění km, času a pocitu.</div>
           <div class="hint" id="rlMsg"></div>
           <div class="coachout" id="rlOut" hidden></div>
           <div class="rlask"><div class="field"><label for="rlAsk">Zeptat se trenéra k tomuto běhu</label><input id="rlAsk" type="text" maxlength="600" placeholder="Např. Můžu dnes místo intervalů jen lehce?"></div><button type="button" class="btn ghost sm" id="rlAskBtn">Zeptat</button></div>
@@ -1503,17 +1512,19 @@ details.det>summary small::after{margin-left:6px}
           <div class="card goalcard" id="goalOvList"></div>
         </div>
         <div class="card" id="wCard">
-          <div class="sp"><div><span class="lb">Váha</span><div class="wnow" id="wNow">—</div></div><div class="bigside" id="wSide"></div></div>
-          <div class="hint" id="wNowS"></div>
+          <div class="seg wmode" id="wMode" role="group" aria-label="Aktuální váha nebo průměr"><button type="button" data-m="now">Aktuální</button><button type="button" data-m="avg">Průměr</button></div>
+          <div class="wnow" id="wNow">—</div>
+          <div class="wsub1" id="wNowS"></div>
           <div id="wChart"></div>
-          <div class="chips" id="wRange" role="group" aria-label="Rozsah grafu"><button type="button" data-r="28">4 týdny</button><button type="button" data-r="90">3 měsíce</button><button type="button" data-r="all">Vše</button></div>
-          <div id="rateStatus"></div>
+          <div class="wgoal" id="wGoal" hidden></div>
           <div class="suggest" id="kcalSuggest" hidden>
             <p id="ksTxt"></p>
             <div class="row"><button type="button" class="btn sm" id="ksApply">Zvýšit cíl</button><button type="button" class="btn ghost sm" id="ksLater">Teď ne</button></div>
           </div>
           <details class="det">
-            <summary><span>Tempo a týden po týdnu</span><small>Detail</small></summary>
+            <summary><span>Detail</span></summary>
+            <div id="rateStatus"></div>
+            <div class="chips" id="wRange" role="group" aria-label="Za jak dlouho ukázat graf"><button type="button" data-r="28">4 týdny</button><button type="button" data-r="90">3 měsíce</button><button type="button" data-r="all">Vše</button></div>
             <div class="wstats" id="wStats"></div>
             <p class="wsub">Týden po týdnu <small>Ø týdne proti minulému</small></p>
             <ul class="wweeks" id="wWeeks"></ul>
@@ -1720,6 +1731,11 @@ details.det>summary small::after{margin-left:6px}
         <ul class="tmemlist" id="tcMemList"></ul>
         <div class="tin"><input id="tcMemIn" type="text" maxlength="200" placeholder="Např. Levé koleno nemá rád kopce"><button type="button" class="btn ghost" id="tcMemAdd">Přidat</button></div>
       </div>
+      <details class="card setsec" id="tcKnowCard">
+        <summary><span><b>Z čeho trenér čerpá</b><small id="tcKnowN"></small></span></summary>
+        <p class="hint" style="margin-top:0">Tohle dostane trenér s každou otázkou a podle stejných pravidel se staví plán.</p>
+        <div id="tcKnow"></div>
+      </details>
       <div class="card" id="tcLogCard">
         <div class="th"><p class="q">Deník rad</p></div>
         <ul class="tlog" id="tcLog"></ul>
@@ -1830,11 +1846,12 @@ details.det>summary small::after{margin-left:6px}
       </details>
 
       <details class="card setsec" id="rpCard" data-sec="beh">
-        <summary><span><b>Běžecký trenér</b><small>profil běžce z Gemini</small></span></summary>
-        <div class="hint" style="margin:0 0 12px">Profil běžce pro trenéra v appce. Zkopíruj prompt a pošli ho do Gemini, které tě trénuje. Jeho odpověď vlož sem. Uloží se jen do tvého účtu, v kódu appky nebude.</div>
+        <summary><span><b>Běžecký trenér</b><small>tvoje běžecká historie z Gemini</small></span></summary>
+        <div class="hint" style="margin:0 0 12px">1. Zkopíruj prompt a pošli ho do Gemini. 2. Celou odpověď vlož sem a ulož. 3. Zkontroluj čísla, která z ní vytáhnu. Zůstane to jen v tvém účtu.</div>
         <div class="row" style="margin-bottom:12px"><button type="button" class="btn ghost" id="rpPrompt">Zkopírovat prompt pro Gemini</button><span class="hint rpinfo" id="rpMsg"></span></div>
-        <div class="field"><label for="rpText">Profil běžce</label><textarea id="rpText" rows="10" maxlength="30000" placeholder="Sem vlož shrnutí z Gemini…"></textarea></div>
+        <div class="field"><label for="rpText">Profil běžce</label><textarea id="rpText" rows="10" maxlength="60000" placeholder="Sem vlož shrnutí z Gemini…"></textarea></div>
         <div class="row" style="margin-top:10px"><button type="button" class="btn" id="rpSave">Uložit profil</button><span class="hint rpinfo" id="rpInfo"></span></div>
+        <div id="rpFacts" hidden></div>
       </details>
 
       <details class="card setsec" id="pauseCard" data-sec="pauza">
@@ -1917,7 +1934,8 @@ details.det>summary small::after{margin-left:6px}
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-<script src="app.js?v=63"></script>
-<script type="module" src="ai.js?v=28"></script>
+<script src="znalosti.js?v=1"></script>
+<script src="app.js?v=64"></script>
+<script type="module" src="ai.js?v=29"></script>
 </body>
 </html>

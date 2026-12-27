@@ -2737,7 +2737,7 @@
   function dayGroups(items) {
     return DGROUP.map(([id, n]) => {
       const it = items.filter(x => id === "habits" ? x.id.startsWith("h-") : x.id === id); if (!it.length) return null;
-      return { id, n, left: it.filter(x => x.st === "open").reduce((a, x) => a + x.m, 0), cnt: it.filter(x => x.st === "done").length + "/" + it.length, fail: it.some(x => x.st === "fail") };
+      return { id, n, t: it[0].t, max: it.reduce((a, x) => a + x.m, 0), got: it.filter(x => x.st === "done").reduce((a, x) => a + x.m, 0), left: it.filter(x => x.st === "open").reduce((a, x) => a + x.m, 0), cnt: it.filter(x => x.st === "done").length + "/" + it.length, fail: it.some(x => x.st === "fail") };
     }).filter(Boolean);
   }
   // barva: oranžová, zelená od 80 (silný den)
@@ -2749,10 +2749,10 @@
     if (m >= 80) return ["Silný den je tvůj", "Máš " + m + ". Dotáhneš to na 100? Chybí " + open.map(nm).join(", ") + "."];
     if (h >= 23) return ["Zítra znovu", "Dnes " + m + ". Jdi spát, zítřejší spánek máš v kapse."];
     if (!open.length) return ["Dnes víc nešlo", "Máš " + m + ". Zítra začni brzy."];
-    if (h >= 20) return ["Ještě to zachráníš", one ? one.n + " a máš silný den." : "Do silného dne chybí " + need + ". Začni: " + nm(big) + "."];
+    if (h >= 20) return ["Ještě to zachráníš", one ? one.n + " a máš silný den." : "Začni: " + nm(big) + " (+" + big.left + ")."];
     if (one) return [h < 12 && m < 30 ? "Dobré ráno" : "Jedna věc a je to", one.n + " a máš silný den."];
     if (h < 12) return ["Dobré ráno", (m ? "Máš " + m + ". " : "") + "Začni tím největším: " + nm(big) + " (+" + big.left + ")."];
-    return ["Rozjeto", "Do silného dne chybí " + need + ". Teď: " + nm(big) + "."];
+    return ["Rozjeto", "Nejvíc ti teď dá " + nm(big) + " (+" + big.left + ")."];
   }
   function drawRing() {
     const v = Math.max(0, Math.min(100, ringUI.shown || 0)), R = 83.5, C = 2 * Math.PI * R;
@@ -2768,13 +2768,24 @@
     const mv = Math.abs(ringUI.to - ringUI.shown) > 0.2 || ringUI.pop > 0.02; if (!mv) ringUI.shown = ringUI.to;
     drawRing(); ringUI.raf = mv && !still ? requestAnimationFrame(ringFrame) : 0;
   }
+  // velké kolečko: každá disciplína má svůj díl podle bodů, vybarvené = hotovo
+  const DCOL = { training: "#FF9F45", habits: "#63D471", food: "#8E93FF", sleep: "#58B4FF" };
+  function dayRing(groups, m, pz) {
+    const R = 86, C = 2 * Math.PI * R, W = 20, gap = 26, seg = (len, off, col) => `<circle cx="100" cy="100" r="${R}" fill="none" stroke="${col}" stroke-width="${W}" stroke-linecap="round" stroke-dasharray="${Math.max(0.1, len).toFixed(1)} ${C.toFixed(1)}" stroke-dashoffset="${(-off).toFixed(1)}"/>`;
+    let at = gap / 2, s = "";
+    if (pz || !groups.length) s = `<circle cx="100" cy="100" r="${R}" fill="none" stroke="var(--track)" stroke-width="${W}"/>`;
+    else groups.forEach(g => { const len = C * g.max / 100 - gap; s += seg(len, at, "var(--track)") + (g.got ? seg(len * g.got / g.max, at, DCOL[g.id]) : ""); at += len + gap; });
+    return `<svg viewBox="0 0 200 200" role="img" aria-label="${pz ? "Pauza" : "Máš " + m + " bodů ze 100"}"><g transform="rotate(-90 100 100)">${s}</g></svg><div><b>${pz ? "–" : m}</b><small>${pz ? "pauza" : "ze 100"}</small></div>`;
+  }
   function renderClimb(k, plan, pz) {
     const items = pz ? [] : dayItems(k), m = items.filter(x => x.st === "done").reduce((a, x) => a + x.m, 0), h = new Date().getHours();
     const groups = dayGroups(items), open = groups.filter(x => x.left > 0 && !(x.id === "sleep" && x.fail)).sort((a, b) => b.left - a.left);
     const [head, sub] = ringText(m, open, h, pz), need = 80 - m, next = open.filter(x => x.left >= need).sort((a, b) => a.left - b.left)[0] || open[0];
     $("dHead").textContent = head; $("dHead").className = "dh" + (m >= 80 ? " good" : h >= 20 && h < 23 && !pz ? (m >= 50 ? " warn" : " bad") : "");
     $("dSub").textContent = sub;
-    $("dMiss").innerHTML = pz || !open.length ? "" : `<p class="lbl">Chybí</p>` + open.map(x => `<button type="button" class="dchip${x === next && m < 100 ? " go" : ""}" data-must="${x.id}">${x.n}${x.id === "habits" ? " " + x.cnt : ""} <span>+${x.left}</span></button>`).join("");
+    $("dBig").innerHTML = dayRing(groups, m, pz);
+    $("dNums").hidden = !!pz; $("dNums").innerHTML = pz ? "" : `<div><small>Máš</small><b>${m}</b></div><div><small>Do silného dne</small><b>${m >= 80 ? "splněno" : need}</b></div><div><small>Do 100</small><b>${m >= 100 ? "splněno" : 100 - m}</b></div>`;
+    $("dMiss").innerHTML = groups.map(x => { const ok = x.got === x.max, no = !ok && !x.left; return `<button type="button" class="drow${ok ? " ok" : no ? " no" : x === next && m < 100 ? " go" : ""}" data-must="${x.id}"><i style="background:${DCOL[x.id]}"></i><b>${x.n}<small>${esc(x.id === "habits" ? x.cnt.replace("/", " z ") + " hotovo" : x.id === "food" ? nf0.format((state.days[k] || {}).kcal || 0) + " z " + x.t : x.t)}</small></b><em>${ok ? "✓ " + x.max : no ? "dnes už ne" : "chybí " + x.left}</em></button>`; }).join("");
     // týden Po–Ne: zelená = 80+, šedá = méně, čárkovaně = pauza, prázdná = ještě nebyl
     const mon = mondayOf(k), ds = dayStreak();
     $("dWeek").innerHTML = [0, 1, 2, 3, 4, 5, 6].map(i => {

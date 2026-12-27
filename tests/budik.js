@@ -34,7 +34,7 @@ const { chromium } = require('playwright'); const SP = process.env.OUT;
   ok('aktualizace', calls.filter(c => c.m === 'DELETE').length === 2 && Object.keys(events).length === 2 && Object.values(events).some(e => e.start.dateTime === '2026-11-15T22:45:00'), Object.values(events).map(e => e.start));
   // Dnes: večerka podle budíku na zítra (Po 6:00), spánek 6 h = nesplněno, kouč 2 krátké noci
   await p.click('nav.tabs button[data-view="today"]'); await p.waitForTimeout(500);
-  const t = await p.evaluate(() => ({ plan: document.getElementById('coachPlan').textContent, watch: document.getElementById('coachWatch').innerText, chips: [...document.querySelectorAll('#dMiss .dchip')].map(c => c.textContent) }));
+  const t = await p.evaluate(() => ({ plan: document.getElementById('coachPlan').textContent, watch: document.getElementById('coachWatch').innerText, chips: [...document.querySelectorAll('#dMiss .drow:not(.ok):not(.no)')].map(c => c.querySelector('b').firstChild.textContent + ' ' + c.querySelector('em').textContent) }));
   ok('Dnešní plán', /Do postele do 22:45/.test(t.plan) && /Budík 06:00 → 7 h spánku/.test(t.plan) && /Mobil pryč v 21:45/.test(t.plan), t.plan);
   ok('krátký spánek nejde do kruhu', !t.chips.some(c => /Spánek/.test(c)), t.chips);
   ok('kouč 2 krátké noci', /2 noci pod 6,5 h/.test(t.watch), t.watch);

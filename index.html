@@ -1244,6 +1244,10 @@ details.det>summary small::after{margin-left:6px}
 .gsg .chlist{margin:0}.gsg .chlist li{border-top:0}.gsg .chlist li span{white-space:normal}.gsg .chlist li small{display:block}.gsg .hint{margin:0 0 6px}
 .wbars{overflow:visible}.wbars text.val{paint-order:stroke;stroke:var(--card);stroke-width:4px;stroke-linejoin:round}
 .dweek{text-align:center}
+/* Body dne: velké kolečko po disciplínách */
+.dbig{position:relative;width:216px;max-width:78%;margin:4px auto 14px}.dbig svg{display:block;width:100%}.dbig div{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}.dbig b{font-size:58px;font-weight:700;line-height:1;letter-spacing:-.03em;font-variant-numeric:tabular-nums}.dbig small{margin-top:4px;font-size:15px;color:var(--soft)}
+.climbcard .dh,.climbcard .dsub{text-align:center}.climbcard .dh{font-size:20px}.dnums{background:var(--in);border-radius:18px;padding:14px 16px;margin:16px 0 8px}.dnums[hidden]{display:none}
+.drow{display:flex;align-items:center;gap:12px;width:100%;min-height:60px;padding:9px 12px;border:0;border-radius:16px;background:none;color:var(--ink);font:inherit;text-align:left;cursor:pointer}.drow i{flex:none;width:12px;height:12px;border-radius:50%}.drow b{flex:1;min-width:0;font-size:16px;font-weight:700}.drow b small{display:block;font-size:13.5px;font-weight:400;color:var(--soft)}.drow em{flex:none;font-style:normal;font-size:15px;font-weight:700}.drow.ok em{color:var(--good)}.drow.no em{color:var(--soft);font-weight:400}.drow.go{background:var(--in)}
 .goalrow b{font:700 15px var(--f-body)}.goalrow b span{font-size:inherit;color:inherit}.goalrow{align-items:baseline}
 .card textarea{background:var(--in);border:0;border-radius:14px;color:var(--ink)}
 </style>
@@ -1446,7 +1450,9 @@ details.det>summary small::after{margin-left:6px}
         <button type="button" class="foldrow" data-fold="climb" hidden></button>
         <div class="cardhead"><h3 class="sec-t">Body dne</h3><span class="chx"><button type="button" class="foldbtn" aria-expanded="true">Sbalit</button></span></div>
         <div class="card climbcard">
+          <div class="dbig" id="dBig"></div>
           <p class="dh" id="dHead"></p><p class="dsub" id="dSub" aria-live="polite"></p>
+          <div class="gnum dnums" id="dNums"></div>
           <div class="dmiss" id="dMiss"></div>
           <div class="dweek" id="dWeek"></div><p class="dwt" id="dWeekT"></p>
         </div>
@@ -1910,7 +1916,7 @@ details.det>summary small::after{margin-left:6px}
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-<script src="app.js?v=60"></script>
+<script src="app.js?v=61"></script>
 <script type="module" src="ai.js?v=28"></script>
 </body>
 </html>

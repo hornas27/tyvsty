@@ -28,6 +28,7 @@ Osobní PWA tracker Marka (váha, kcal, bílkoviny, spánek, energie, trénink a
   - Lišta: Dnes, Přehled, **+**, Trenér, Kalendář (Poznámky uvnitř). Nastavení = ikona nahoře `#openSet` (v testech místo záložky).
   - **Plus** `#plusBtn` → `#addSheet` (`ADD`, `bindSheets`): jídlo (vyfotit, galerie, popsat, ručně, oblíbená, **Jako včera** = `copyYesterday` se Zpět) a zápis (váha, spánek, energie, běh i v den gymu přes `state.rlOpen`, gym, úkol). Funguje z každé obrazovky (`toToday`, `goCard`).
   - **Dnes:** datum, pilulky `#racePill` a `#modePill` (režim dne: návštěva / nemoc / dovolená v `#modeSheet`, tam je i `#visitStart`), karta `#ringCard` = 3 kruhy (`renderRings`: Připravenost, Jídlo %, Body dne `#dRing`) + kouč, pak Jídlo, Trénink, Ráno (dlaždice, `renderMorning`), Návyky, Body dne (`#climbCard`), Cíle, kalendář, poznámka. Kruh bodů je oranžový, od 80 zelený.
+  - **Body dne (v61)** `#climbCard`: velké kolečko `#dBig` (`dayRing`, díl kruhu = disciplína podle bodů, barvy `DCOL`), čísla `#dNums` (máš / do silného dne / do 100), řádky `.drow` v `#dMiss` (klepnutí vede na kartu). Malý kruh `#dRing` nahoře zůstává.
   - **Jídlo** `#v-food` (`renderFoodWeek`): 7 dní po metrikách, kolik chybí, kruhy maker. Karta `#foodCard` je jen jedna, `placeFood` ji přesouvá mezi Dnes a Jídlem. Cíle maker `macroTargets`: bílkoviny podle váhy, tuky 25 % kcal, zbytek sacharidy.
   - **Přehled:** velká čísla u síly (`bigLifts`: teď, před měsícem, rekord, změna) a běhu (`renderRunCard`: km, poslední běhy, časy 5/10 km dopočítané z průměrného tempa), disciplína jako políčka za 28 dní.
   - **Trenér:** kruh s odhadem času a km po týdnech až do závodu (`#tcKm`).
@@ -81,7 +82,7 @@ Osobní PWA tracker Marka (váha, kcal, bílkoviny, spánek, energie, trénink a
 - `index.html` načítá `config.js?v=N`, `app.js?v=N`, `ai.js?v=N`, ikony `?v=N`. Při změně souboru **zvyš jeho `?v=`** (jinak telefon drží starý JS s novým HTML).
 - `sw.js`: `CACHE = "tvt-vN"` – **zvyš při každém nasazení**. Same-origin network-first, `ignoreSearch` fallback; `LIBS` (`tvt-libs-1`, gstatic firebase) cache-first a zůstává napříč verzemi.
 - `manifest.json` se v `index.html` odkazuje **bez** `?v=` (jinak se rozbije aktualizace WebAPK ikony).
-- Aktuálně: app.js v60, config v20, ai v28, `CACHE = "tvt-v62"`.
+- Aktuálně: app.js v61, config v20, ai v28, `CACHE = "tvt-v63"`.
 
 ## Nasazení
 1. Změny + testy (níže) + lint.

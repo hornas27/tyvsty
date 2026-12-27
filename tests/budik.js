@@ -15,10 +15,10 @@ const { chromium } = require('playwright'); const SP = process.env.OUT;
   await p.goto(process.env.DEMO_URL);
   await p.evaluate(() => { localStorage.clear(); localStorage['tvt-days'] = JSON.stringify({ '2026-11-14': { date: '2026-11-14', bed: '00:30', wake: '06:00' }, '2026-11-15': { date: '2026-11-15', bed: '23:00', wake: '05:00' } }); localStorage['tvt-settings'] = JSON.stringify({ kcalTarget: 4000, sleepTarget: 7 }); });
   await p.reload(); await p.waitForTimeout(800);
-  const before = await p.evaluate(() => document.getElementById('coachPlan').innerText);
+  const before = await p.evaluate(() => document.getElementById('coachPlan').textContent);
   ok('bez budíku stará večerka', /Do postele do 23:30/.test(before), before);
   // Nastavení
-  await p.click('nav.tabs button[data-view="settings"]'); await p.evaluate(() => { document.getElementById('spCard').open = true; });
+  await p.click('#openSet'); await p.evaluate(() => { document.getElementById('spCard').open = true; });
   await p.fill('#spWake', '06:30'); await p.fill('#spWakeWe', '08:00'); await p.click('#spSave'); await p.waitForTimeout(400);
   const info = await p.innerText('#spInfo');
   ok('výpočet', /Večerka 23:15 před pracovním dnem/.test(info) && /00:45 před víkendem/.test(info) && /od 6,5 h/.test(info), info);
@@ -34,12 +34,12 @@ const { chromium } = require('playwright'); const SP = process.env.OUT;
   ok('aktualizace', calls.filter(c => c.m === 'DELETE').length === 2 && Object.keys(events).length === 2 && Object.values(events).some(e => e.start.dateTime === '2026-11-15T22:45:00'), Object.values(events).map(e => e.start));
   // Dnes: večerka podle budíku na zítra (Po 6:00), spánek 6 h = nesplněno, kouč 2 krátké noci
   await p.click('nav.tabs button[data-view="today"]'); await p.waitForTimeout(500);
-  const t = await p.evaluate(() => ({ plan: document.getElementById('coachPlan').innerText, watch: document.getElementById('coachWatch').innerText, chips: [...document.querySelectorAll('#dMiss .dchip')].map(c => c.textContent) }));
+  const t = await p.evaluate(() => ({ plan: document.getElementById('coachPlan').textContent, watch: document.getElementById('coachWatch').innerText, chips: [...document.querySelectorAll('#dMiss .dchip')].map(c => c.textContent) }));
   ok('Dnešní plán', /Do postele do 22:45/.test(t.plan) && /Budík 06:00 → 7 h spánku/.test(t.plan) && /Mobil pryč v 21:45/.test(t.plan), t.plan);
   ok('krátký spánek nejde do kruhu', !t.chips.some(c => /Spánek/.test(c)), t.chips);
   ok('kouč 2 krátké noci', /2 noci pod 6,5 h/.test(t.watch), t.watch);
   // vypnout kalendář
-  await p.click('nav.tabs button[data-view="settings"]'); await p.evaluate(() => { document.getElementById('spCard').open = true; });
+  await p.click('#openSet'); await p.evaluate(() => { document.getElementById('spCard').open = true; });
   await p.click('#spCalOff'); await p.waitForTimeout(600);
   ok('odebráno', !Object.keys(events).length && !(await p.evaluate(() => JSON.parse(localStorage['tvt-settings']).sleepPlan.calIds)).length, events);
   console.log(JSON.stringify({ info, t, bad, errs }, null, 1)); await b.close(); if (bad.length || errs.length) process.exit(1); })();

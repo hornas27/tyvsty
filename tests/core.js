@@ -61,7 +61,7 @@ const SP = process.env.OUT;
   await p.screenshot({ path: SP + '/m4_overview.png', fullPage: true });
   console.log('food:', (await p.textContent('#foodSum')).replace(/\s+/g, ' ').trim(), '| status:', await p.textContent('#foodStatus'));
   // settings PDF
-  await p.click('nav.tabs button[data-view="settings"]'); await p.waitForTimeout(300); await p.evaluate(() => document.querySelectorAll('#v-settings details.setsec').forEach(d => { d.open = true; }));
+  await p.click('#openSet'); await p.waitForTimeout(300); await p.evaluate(() => document.querySelectorAll('#v-settings details.setsec').forEach(d => { d.open = true; }));
   await p.selectOption('#exRange', '30');
   console.log('export head:', (await p.inputValue('#exText')).split('\n').slice(0, 6).join('\n'));
   const [dl] = await Promise.all([p.waitForEvent('download', { timeout: 15000 }), p.click('#pdfBtn')]);

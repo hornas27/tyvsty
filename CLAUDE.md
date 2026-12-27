@@ -24,6 +24,14 @@ Osobní PWA tracker Marka (váha, kcal, bílkoviny, spánek, energie, trénink a
 - Firestore pravidla: přístup jen vlastník (anonymně 403 – ověřeno).
 
 ## Důležité části app.js
+- **Nový vzhled (v59, má přednost před staršími popisy níže):** tmavé karty a kruhy (vzor Bevel), schválený návrh `design/nova-appka-navrh.src.html`.
+  - Lišta: Dnes, Přehled, **+**, Trenér, Kalendář (Poznámky uvnitř). Nastavení = ikona nahoře `#openSet` (v testech místo záložky).
+  - **Plus** `#plusBtn` → `#addSheet` (`ADD`, `bindSheets`): jídlo (vyfotit, galerie, popsat, ručně, oblíbená, **Jako včera** = `copyYesterday` se Zpět) a zápis (váha, spánek, energie, běh i v den gymu přes `state.rlOpen`, gym, úkol). Funguje z každé obrazovky (`toToday`, `goCard`).
+  - **Dnes:** datum, pilulky `#racePill` a `#modePill` (režim dne: návštěva / nemoc / dovolená v `#modeSheet`, tam je i `#visitStart`), karta `#ringCard` = 3 kruhy (`renderRings`: Připravenost, Jídlo %, Body dne `#dRing`) + kouč, pak Jídlo, Trénink, Ráno (dlaždice, `renderMorning`), Návyky, Body dne (`#climbCard`), Cíle, kalendář, poznámka. Kruh bodů je oranžový, od 80 zelený.
+  - **Jídlo** `#v-food` (`renderFoodWeek`): 7 dní po metrikách, kolik chybí, kruhy maker. Karta `#foodCard` je jen jedna, `placeFood` ji přesouvá mezi Dnes a Jídlem. Cíle maker `macroTargets`: bílkoviny podle váhy, tuky 25 % kcal, zbytek sacharidy.
+  - **Přehled:** velká čísla u síly (`bigLifts`: teď, před měsícem, rekord, změna) a běhu (`renderRunCard`: km, poslední běhy, časy 5/10 km dopočítané z průměrného tempa), disciplína jako políčka za 28 dní.
+  - **Trenér:** kruh s odhadem času a km po týdnech až do závodu (`#tcKm`).
+  - Sekce na Dnes a Přehledu = `.sec` (nadpis `.cardhead` + karty).
 - `DEMO` = apiKey začíná na "VLOZ" → data v localStorage (`tvt-days`, `tvt-settings`, `tvt-notes`). S reálným configem a nenačteným Firebase → `showFatal()` („Nepřipojeno“), nikdy tiše demo.
 - `PLAN` (týdenní plán po dnech), `planKey(k)` / `planOf(k)` – trénink dne včetně prohození. Vždy používej `planOf(k)`, ne `PLAN[den]`.
 - Prohození: `renderSwap`, `swapPlan(a,b)` (prohodí i `run` text), `resetWeekPlan`. Jen v rámci týdne Po–Ne → počet tréninků v týdnu sedí (6 povinných).
@@ -70,7 +78,7 @@ Osobní PWA tracker Marka (váha, kcal, bílkoviny, spánek, energie, trénink a
 - `index.html` načítá `config.js?v=N`, `app.js?v=N`, `ai.js?v=N`, ikony `?v=N`. Při změně souboru **zvyš jeho `?v=`** (jinak telefon drží starý JS s novým HTML).
 - `sw.js`: `CACHE = "tvt-vN"` – **zvyš při každém nasazení**. Same-origin network-first, `ignoreSearch` fallback; `LIBS` (`tvt-libs-1`, gstatic firebase) cache-first a zůstává napříč verzemi.
 - `manifest.json` se v `index.html` odkazuje **bez** `?v=` (jinak se rozbije aktualizace WebAPK ikony).
-- Aktuálně: app.js v58, config v20, ai v28, `CACHE = "tvt-v60"`.
+- Aktuálně: app.js v59, config v20, ai v28, `CACHE = "tvt-v61"`.
 
 ## Nasazení
 1. Změny + testy (níže) + lint.
@@ -88,12 +96,13 @@ node run.js poznamky     # jen vybrané
 VERBOSE=1 node run.js    # vypíše i JSON výstupy
 npm run lint             # eslint 8 (0 chyb; 2 staré warningy jsou ok)
 ```
-Scénáře: core, navyky-export, ukladani-flush, pretizeni-mapa-rekordy, fatal-vs-demo, poznamky, ukoly-pripominky, google-kalendar, prohozeni-treninku, vaha-cviky, cviky-presun, kouc, bilance, cviky-upravy, bezecky-trener, beh-hlidac, ranni-beh, pauza, zjednoduseni, priprava, disciplina, jidlo-ai, vzhled, kalendar, kruh, cile, budik, trener, system, zavod, navsteva. Jsou to smoke testy (JSON výstup + kontrola chyb stránky), ne přesné asserty – po změně se podívej i na výstup a screenshoty v `tests/out/`.
+Scénáře: core, navyky-export, ukladani-flush, pretizeni-mapa-rekordy, fatal-vs-demo, poznamky, ukoly-pripominky, google-kalendar, prohozeni-treninku, vaha-cviky, cviky-presun, kouc, bilance, cviky-upravy, bezecky-trener, beh-hlidac, ranni-beh, pauza, zjednoduseni, priprava, disciplina, jidlo-ai, vzhled, kalendar, kruh, cile, budik, trener, system, zavod, navsteva, plus. Jsou to smoke testy (JSON výstup + kontrola chyb stránky), ne přesné asserty – po změně se podívej i na výstup a screenshoty v `tests/out/`.
 Nejdřív vytvoř `.gitignore` s `tests/node_modules/` a `tests/out/`, ať se to necommitne.
 
-## Design (Graphite, výchozí tmavý)
+## Design (tmavé karty a kruhy, výchozí tmavý)
+- **Platí poslední vrstva CSS „Vzhled v59“** na konci `<style>` v index.html (tokeny `--card`, `--in` vnořená plocha, `--track`, `--good/--warn/--bad`, `--vio` jídlo, `--pink` bílkoviny, `--yel` sacharidy, `--blue` tuky). Písmo jen DM Sans, žádné obří nadpisy; barva stavu vždy i se slovem. Starší vrstvy nad ní drží rozložení.
 - Paleta **Graphite** (černá, grafit, ocel, křída; barva jen pro stav good/warn/bad). Tokeny v `:root` (světlý) a `html[data-theme="dark"]` (výchozí); jména tokenů (`--cobalt`, `--sage`, `--coral`…) zůstala historická, ale mají šedé/bílé hodnoty. `--hero`, `--train` = hlavička a blok tréninku. Přepínač ukládá `localStorage["tvt-theme2"]`. Náčrt vzhledu v `design/` (necommitovat).
-- Plovoucí pilulková navigace s 5 záložkami (Dnes, Přehled, Trenér, Poznámky, Nastavení). Testy hledají záložky přes `data-view`.
+- Plovoucí pilulková navigace (Dnes, Přehled, +, Trenér, Kalendář). Testy hledají záložky přes `data-view`.
 - Logo „T / T“ (bílé T = ty dnes, šedé T = ty včera, lomítko); zdroj `icons/logo.svg`, PNG se renderují z něj (Playwright screenshot, maskable se zmenšením .78). Znak je jen ikona appky, v hlavičce je pouze nápis TY VS. TY.
 
 ## Nápady / backlog (nic z toho neschváleno, napřed se zeptej)

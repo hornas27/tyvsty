@@ -30,7 +30,7 @@ const { chromium } = require('playwright'); const SP = process.env.OUT;
   const day17 = await p.evaluate(() => JSON.parse(localStorage.getItem('tvt-days'))['2026-11-17'].morningRun);
   // 4) Přehled → Běh
   await p.click('nav.tabs button[data-view="overview"]'); await p.waitForTimeout(400);
-  await p.evaluate(() => { document.querySelector('#runCard details').open = true; }); await p.waitForTimeout(200);
+  
   const overview = await p.evaluate(() => ({ stats: document.getElementById('runStats').innerText, list: document.getElementById('runList').innerText, status: document.getElementById('runStatus').innerText }));
   await p.locator('#runCard').screenshot({ path: SP + '/r2_runcard.png' });
   // 5) report pro Gemini

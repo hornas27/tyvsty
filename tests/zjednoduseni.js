@@ -20,7 +20,7 @@ const { chromium } = require('playwright'); const SP = process.env.OUT; const fs
   await p.click('#trainCard .foldbtn').catch(() => {}); await p.click('#foodCard .foldrow'); await p.reload(); await p.waitForTimeout(800); ok('poslední stav drží', /rano.*otevřeno/i.test((await st())[0]) && /otevřeno/.test((await st())[2]) && /sbaleno/.test((await st())[1]), await st());
   if (bad.length) errs.push(...bad);
   // Nastavení: sekce zavřené, otevřít Data a záloha
-  await p.click('nav.tabs button[data-view="settings"]'); await p.waitForTimeout(300);
+  await p.click('#openSet'); await p.waitForTimeout(300);
   const secs = await p.$$eval('#v-settings details.setsec', e => e.map(d => d.querySelector('summary b').textContent + (d.open ? ' (otevřeno)' : '')));
   await p.screenshot({ path: SP + '/z2_settings.png', fullPage: true });
   await p.click('#dataCard summary'); await p.waitForTimeout(200);

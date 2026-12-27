@@ -11,7 +11,7 @@ const { chromium } = require('playwright'); const SP = process.env.OUT;
     localStorage.setItem('tvt-days', JSON.stringify(days));
   });
   await p.reload(); await p.waitForTimeout(800);
-  const coach = await p.evaluate(() => ({ plan: document.getElementById('coachPlan').innerText, watch: document.getElementById('coachWatch').innerText }));
+  const coach = await p.evaluate(() => ({ plan: document.getElementById('coachPlan').textContent, watch: document.getElementById('coachWatch').innerText }));
   await p.locator('#coachCard').screenshot({ path: SP + '/h1_coach.png' });
   // hlídač plánu: příští týden, návrh trenéra (demo 29 km proti Ø 24 km)
   await p.click('#nextDay'); await p.waitForTimeout(300);
@@ -29,7 +29,7 @@ const { chromium } = require('playwright'); const SP = process.env.OUT;
   await p.click('#wbCancel2'); await p.click('#pvBack'); await p.waitForTimeout(200);
   // Přehled → Běh
   await p.click('nav.tabs button[data-view="overview"]'); await p.waitForTimeout(400);
-  await p.evaluate(() => { document.querySelector('#runCard details').open = true; }); await p.waitForTimeout(200);
+  
   const overview = await p.evaluate(() => ({ status: document.getElementById('runStatus').innerText, stats: document.getElementById('runStats').innerText, recs: document.getElementById('runRecs').innerText, list: document.getElementById('runList').children.length }));
   await p.locator('#runCard').screenshot({ path: SP + '/h3_runcard.png' });
   console.log(JSON.stringify({ coach, reportMsg, report: report.slice(0, 900), warn, warn2, overview, errs }, null, 1)); await b.close(); })();

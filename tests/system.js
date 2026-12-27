@@ -23,7 +23,7 @@ const { chromium } = require('playwright'); const SP = process.env.OUT;
     localStorage.removeItem('tvt-coach');
   });
   await p.reload(); await p.waitForTimeout(900);
-  const today = await p.evaluate(() => ({ card: document.getElementById('goalCard').innerText, hidden: document.getElementById('goalCard').hidden, hero: document.getElementById('goalLines').innerText, banner: !document.getElementById('sumBanner').hidden }));
+  const today = await p.evaluate(() => ({ card: document.getElementById('goalCard').innerText, hidden: document.getElementById('goalCard').hidden, hero: document.getElementById('goalToday').innerText, banner: !document.getElementById('sumBanner').hidden }));
   await p.click('#goalCard [data-wgdone="1"]'); await p.waitForTimeout(400);
   const wkDone = await p.evaluate(() => JSON.parse(localStorage.getItem('tvt-settings')).weekGoals['2026-11-09'][1].done);
   await p.locator('#goalCard').screenshot({ path: SP + '/sy1_today.png' });
@@ -41,7 +41,7 @@ const { chromium } = require('playwright'); const SP = process.env.OUT;
   const coachWk = await p.textContent('#tcWeekOut');
   await p.screenshot({ path: SP + '/sy2_review.png', fullPage: true });
   // mise půlmaraton přes Nastavení
-  await p.click('#tabs [data-view="settings"]'); await p.waitForTimeout(300); await p.evaluate(() => { document.getElementById('goalSet').open = true; }); await p.waitForTimeout(150);
+  await p.click('#openSet'); await p.waitForTimeout(300); await p.evaluate(() => { document.getElementById('goalSet').open = true; }); await p.waitForTimeout(150);
   await p.click('#gsType [data-t="hm"]'); await p.waitForTimeout(150);
   await p.fill('#gsTarget', '1:45:00'); await p.fill('#gsTo', '2027-05-01'); await p.click('#gsSave'); await p.waitForTimeout(400);
   const newHm = await p.evaluate(() => JSON.parse(localStorage.getItem('tvt-settings')).goals.find(g => g.type === 'hm' && g.target === 6300));

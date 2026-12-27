@@ -17,7 +17,7 @@ function data(day, kind) { // smyšlená data
   const open = async (day, days, set) => { const c = await b.newContext({ viewport: { width: 390, height: 844 }, timezoneId: 'Europe/Prague' }), p = await c.newPage(); await p.clock.install({ time: new Date(day + 'T12:00:00') });
     p.on('pageerror', e => errs.push(day + ': ' + e.message)); p.on('console', m => { if (m.type() === 'error' && !/TUNNEL|Failed to load/.test(m.text())) errs.push(day + ': ' + m.text()); });
     await p.goto(process.env.DEMO_URL); await p.waitForTimeout(300); await p.evaluate(([d, s]) => { localStorage.setItem('tvt-days', JSON.stringify(d)); localStorage.setItem('tvt-settings', JSON.stringify(s)); }, [days, { kcalTarget: 3500, sleepTarget: 7, ...set }]); await p.reload(); await p.waitForTimeout(600);
-    p.view = async v => { await p.click(`#tabs [data-view="${v}"]`); await p.waitForTimeout(250); }; p.st = async () => { await p.view('coach'); return p.evaluate(() => JSON.parse(document.getElementById('tcRaw').textContent)); };
+    p.view = async v => { await p.click(`[data-view="${v}"]`); await p.waitForTimeout(250); }; p.st = async () => { await p.view('coach'); return p.evaluate(() => JSON.parse(document.getElementById('tcRaw').textContent)); };
     p.build = async () => { await p.view('coach'); await p.fill('#rpDate', RACE); await p.fill('#rpGoal', '1:50:00'); await p.fill('#rpCourse', 'kopce'); await p.click('[data-prep="build"]'); await p.waitForTimeout(300); return p.evaluate(() => JSON.parse(localStorage.getItem('tvt-settings')).racePrep); };
     p.days = () => p.evaluate(() => JSON.parse(localStorage.getItem('tvt-days'))); p.done = () => c.close(); return p; };
   // 2) plán pro různou minulost: vždy až do závodu, bez skoků, po pauze lehce

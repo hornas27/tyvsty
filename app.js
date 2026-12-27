@@ -230,7 +230,7 @@
     if (state.formKey !== k) fillForm();
 
     const d = currentDay(), p = planOf(k), pz = isVisit(k) ? null : pauseOf(k);
-    renderPauseBanner(k);
+    renderPauseBanner(k); renderModePill(k);
     const inPause = renderPauseTrain(k, d);
     const pill = `<span class="pill ${p.optional ? "opt" : p.type}">${p.optional ? "volitelně" : p.type === "gym" ? "gym" : "běh"}</span>`;
     $("trainBox").innerHTML = inPause ? "" : chkHtml("training", (p.type === "gym" ? "Gym · " : "Běh · ") + p.label, planKey(k) !== wd ? "Prohozeno · původně " + PLAN[wd].label : "Splněno", !!d.training, "train", pill);
@@ -279,13 +279,13 @@
   }
 
   function renderTodayDerived() {
-    const d = currentDay(), s = state.settings;
+    const d = currentDay();
     renderCoach();
     const h = sleepHours(d.bed, d.wake);
-    $("sleepHint").textContent = h != null ? "Spánek: " + fmtH(h) + (h < s.sleepTarget ? " · pod cílem " + s.sleepTarget + " h" : " ✓") : "";
-    const ww = weekWeight(mondayOf(state.key), state.key), wc = weekChange(ww.ch), thisWk = mondayOf(state.key) === mondayOf(todayKey());
-    $("weightWeek").innerHTML = ww.n ? (thisWk ? "Tento týden zatím" : "Ten týden") + " Ø " + nf1.format(ww.avg) + " kg" + (ww.ch != null ? ` · <span class="wchg ${wc.c}">${wc.v} ${wc.t}</span> proti minulému týdnu` : "") : "";
+    renderMorning(d, h);
     renderMacros(d);
+    renderRings(state.key);
+    if (state.view === "food") renderFoodWeek();
     renderFolds(state.key);
     document.querySelectorAll("#trainBox .chk, #habitBox .chk").forEach(el => {
       const id = el.dataset.id;
@@ -293,6 +293,104 @@
       el.setAttribute("aria-checked", on ? "true" : "false");
     });
   }
+
+  // ---------- Ráno: dlaždice s číslem, slovem a ukazatelem ----------
+  function renderMorning(d, h) {
+    const s = state.settings, k = state.key, b = bedMin(d.bed), em = (c, t) => `<span class="wchg ${c}">${t}</span>`;
+    const at = (el, v, lo, hi, col) => { const p = v == null || hi <= lo ? null : Math.max(0, Math.min(1, (v - lo) / (hi - lo))); el.hidden = p == null; if (p != null) { el.style.setProperty("--at", (p * 82).toFixed(0) + "%"); el.style.setProperty("--k", "var(--" + col + ")"); } };
+    const ww = weekWeight(mondayOf(k), k), wc = weekChange(ww.ch);
+    $("weightWeek").innerHTML = ww.ch != null ? em(wc.c, wc.v) + " za týden" : ww.n ? "Ø týdne " + nf1.format(ww.avg) + " kg" : "zapiš ráno";
+    const ws = weightsBetween(addDays(k, -30), k); at($("vbW"), d.weight ?? null, Math.min(...ws) - 0.3, Math.max(...ws) + 0.3, "good");
+    const short = h != null ? s.sleepTarget - h : 0, sc = h == null ? "" : short <= 0.05 ? "good" : short <= 1 ? "warn" : "bad";
+    $("sleepVal").innerHTML = h != null ? fmtHM(h) + "<small>h</small>" : "—";
+    $("sleepHint").innerHTML = h == null ? "spočítá se samo" : short <= 0.05 ? em(sc, "Dost") : em(sc, "O " + fmtHM(short) + " h míň");
+    at($("vbS"), h, 4, 9.5, sc || "good");
+    $("bedHint").innerHTML = b == null ? "" : b <= sleepLimit(k) ? em("good", "Včas") : em(b <= sleepLimit(k) + 45 ? "warn" : "bad", "Pozdě");
+    $("wakeHint").textContent = wakeOn(k) ? "budík " + wakeOn(k) : "";
+    const hs = habitsFor(k); $("habCnt").textContent = hs.length ? hs.filter(x => (d.habits || {})[x.k]).length + " z " + hs.length : "";
+  }
+
+  // ---------- kruhy (Připravenost, Jídlo, Body dne) ----------
+  function ringSvg(id, frac, c1, c2, w = 17) {
+    const R = 92 - w / 2, C = 2 * Math.PI * R, v = Math.max(0, Math.min(1, frac || 0));
+    return `<svg viewBox="0 0 200 200" aria-hidden="true"><defs><linearGradient id="${id}" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="${c1}"/><stop offset="1" stop-color="${c2}"/></linearGradient></defs><circle cx="100" cy="100" r="${R}" fill="none" stroke="var(--track)" stroke-width="${w}"/>${v > 0.004 ? `<circle cx="100" cy="100" r="${R}" fill="none" stroke="url(#${id})" stroke-width="${w}" stroke-linecap="round" stroke-dasharray="${(C * v).toFixed(1)} ${C.toFixed(1)}" transform="rotate(-90 100 100)"/>` : ""}</svg>`;
+  }
+  const RCOL = { good: ["#35B85A", "#C9F04A"], warn: ["#F08A24", "#FFD75E"], bad: ["#E5533D", "#FF9A7A"], food: ["#6A63F0", "#B9BDFF"] };
+  function renderRings(k) {
+    const tk = todayKey(), d = state.days[k] || {}, s = state.settings; $("ringCard").hidden = k > tk; if (k > tk) return;
+    const r = readiness(k), rc = RCOL[r ? r.cls : "good"], tgt = k === tk ? s.kcalTarget : d.kcalT || s.kcalTarget, f = tgt ? (d.kcal || 0) / tgt : 0;
+    $("rReady").innerHTML = ringSvg("rgR", r ? r.score / 100 : 0, rc[0], rc[1]) + `<b>${r ? r.score + "<small>%</small>" : "—"}</b>`;
+    $("rFood").innerHTML = ringSvg("rgF", f, ...RCOL.food) + `<b>${Math.round(f * 100)}<small>%</small></b>`;
+    if (k !== tk || s.coachOff) { // minulý den nebo vypnutý kouč: kruh jen ukáže body, bez animace
+      const m = dayMeters(k); cancelAnimationFrame(ringUI.raf); ringUI.raf = 0; ringUI.prev = null; ringUI.pop = 0; ringUI.pz = m == null; ringUI.shown = ringUI.to = m || 0; drawRing();
+    }
+  }
+  function renderModePill(k) {
+    const p = pauseOf(k), tk = todayKey();
+    $("modePill").hidden = !p && (k > tk || k < addDays(tk, -1));
+    $("modeTxt").innerHTML = `<b>${p ? PAUSE_NAME[p.type] : "Normální den"}</b><small>${p ? "série se nepřeruší" : "změnit"}</small>`;
+  }
+
+  // ---------- plus: rychlý zápis odkudkoli ----------
+  const sheet = (id, on) => { $(id).hidden = !on; if (id === "addSheet") { $("plusBtn").setAttribute("aria-expanded", String(on)); $("plusBtn").classList.toggle("on", on); } };
+  function goCard(fold, el, focus) { if (fold && folds()[fold]) setFold(fold, false); el.scrollIntoView({ block: focus ? "center" : "start" }); if (focus) el.focus({ preventScroll: true }); }
+  function toToday() { if (state.view === "today") return; if (state.view !== "food") { state.key = todayKey(); state.formKey = null; } show("today"); }
+  function copyYesterday() {
+    const ms = mealsOf(state.days[addDays(state.key, -1)] || {}), k = state.key, before = mealsOf(currentDay()).slice();
+    if (!ms.length) { showSave("Včera nemáš zapsané žádné jídlo"); return; }
+    const t = Date.now().toString(36); setMeals(before.concat(ms.map((m, i) => ({ ...m, id: t + i }))));
+    undoOffer("Přidáno včerejší jídlo (" + ms.length + "×)", { fn: () => { if (state.key === k) setMeals(before); else { const x = sumMeals(before), n = before.length; patchDay({ meals: before, kcal: n ? x.kcal : null, protein: n ? x.protein : null, carbs: n ? x.carbs : null, fat: n ? x.fat : null }, true, k); } } });
+  }
+  const ADD = {
+    photo: () => $("f-photo").click(), gallery: () => $("f-gallery").click(), text: () => $("btnText").click(), manual: () => $("btnManual").click(),
+    fav: () => { if ((state.settings.favorites || []).length) goCard("food", $("favBox"), false); else showSave("Oblíbené uložíš u jídla tlačítkem Do oblíbených"); },
+    yday: () => { goCard("food", $("foodCard")); copyYesterday(); },
+    weight: () => goCard("rano", $("f-weight"), true), sleep: () => goCard("rano", $("f-bed"), true), energy: () => goCard("rano", $("energyBox")),
+    run: () => { state.rlOpen = state.key; if (folds().train) setFold("train", false); renderRunLog(state.key); $("runLog").scrollIntoView({ block: "center" }); }, gym: () => goCard("train", $("trainCard"))
+  };
+  function bindSheets() {
+    $("plusBtn").onclick = () => sheet("addSheet", $("addSheet").hidden);
+    ["addSheet", "modeSheet"].forEach(id => $(id).addEventListener("click", e => { if (e.target.id === id) sheet(id, false); }));
+    document.addEventListener("keydown", e => { if (e.key === "Escape") { sheet("addSheet", false); sheet("modeSheet", false); } });
+    $("addSheet").addEventListener("click", e => {
+      const b = e.target.closest("[data-add]"); if (!b) return; const id = b.dataset.add; sheet("addSheet", false);
+      if (id === "task") { setNotesMode("cal"); show("notes"); tkOpen(true); $("tkText").focus(); return; }
+      toToday(); if (["photo", "gallery", "text", "manual"].includes(id) && folds().food) setFold("food", false);
+      ADD[id]();
+    });
+    $("modePill").onclick = () => { if (pauseOf(state.key)) $("pauseBanner").scrollIntoView({ block: "center" }); else sheet("modeSheet", true); };
+    $("modeSheet").addEventListener("click", e => {
+      const b = e.target.closest("[data-mode]"); if (!b) return; sheet("modeSheet", false); const k = state.key;
+      if (b.dataset.mode === "sick" && !pausesAll().some(p => (p.to || "9999") >= k)) { saveSettingsPatch({ pauses: pausesAll().concat({ id: "p" + Date.now().toString(36), type: "sick", from: k, to: null, perWeek: null }) }, "Režim nemoc zapnutý. Uzdrav se!"); return; }
+      state.psType = b.dataset.mode; show("settings"); const c = $("pauseCard"); c.open = true; $("psFrom").value = k; renderPauseSettings(); c.scrollIntoView({ block: "start" });
+    });
+    $("openSet").onclick = () => show("settings");
+    $("racePill").onclick = () => show("coach");
+    $("openFood").onclick = () => show("food"); $("foodBack").onclick = () => show("today");
+    $("ringCard").addEventListener("click", e => { const b = e.target.closest("[data-ring]"); if (!b) return; if (b.dataset.ring === "food") show("food"); else if (b.dataset.ring === "sleep") goCard("rano", $("ranoCard")); else if (!$("climbCard").hidden) goCard("climb", $("climbCard")); });
+    $("ydayBtn").onclick = copyYesterday; $("goalSetBtn").onclick = () => $("goalOvSet").click(); $("taskOpen").onclick = () => openCal(todayKey());
+    $("fwTabs").addEventListener("click", e => { const b = e.target.closest("[data-m]"); if (b) { state.fwM = b.dataset.m; renderFoodWeek(); } });
+  }
+
+  // ---------- obrazovka Jídlo: týden, co chybí, a pod tím celá karta jídla ----------
+  function macroTargets() { // bílkoviny podle váhy, tuky 25 % kalorií, zbytek sacharidy
+    const kc = state.settings.kcalTarget || 0, p = proteinTarget(), f = Math.round(kc * 0.25 / 9 / 5) * 5;
+    return { kcal: kc, protein: p, fat: f, carbs: Math.max(0, Math.round((kc - (p || 150) * 4 - f * 9) / 4 / 5) * 5) };
+  }
+  const FW = { kcal: ["kcal", "vio", "kalorií"], protein: ["g", "pink", "bílkovin"], carbs: ["g", "yel", "sacharidů"], fat: ["g", "blue", "tuků"] };
+  function renderFoodWeek() {
+    const k = state.key, d = currentDay(), T = macroTargets(), m = state.fwM || "kcal", [u, col, gen] = FW[m], tg = T[m] || 0, now = d[m] || 0, left = tg - now;
+    $("foodDayT").textContent = k === todayKey() ? "dnes a posledních 7 dní" : fmtDate(k);
+    document.querySelectorAll("#fwTabs button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.m === m)));
+    $("fwNow").innerHTML = `${nf0.format(now)}<small>${u} dnes</small>`;
+    $("fwSide").innerHTML = left > 0 ? `<b>Chybí ${nf0.format(left)} ${u}</b><small>cíl ${nf0.format(tg)}</small>` : `<b class="tgood">Cíl splněn</b><small>cíl ${nf0.format(tg)} ${u}</small>`;
+    const it = [6, 5, 4, 3, 2, 1, 0].map(i => { const x = addDays(k, -i); return { x, v: (state.days[x] || {})[m] || 0 }; });
+    const W = Math.max(280, $("fwChart").clientWidth || 320), H = 176, B = 24, tp = 20, hi = Math.max(tg, 1, ...it.map(x => x.v)) * 1.04, y = v => H - B - (H - B - tp) * v / hi, bw = W / 7, w = 26;
+    $("fwChart").innerHTML = `<svg class="chart wbars" viewBox="0 0 ${W} ${H}" role="img" aria-label="Posledních 7 dní, ${gen}"><line x1="0" x2="${W}" y1="${y(tg).toFixed(1)}" y2="${y(tg).toFixed(1)}" stroke="var(--soft)" stroke-dasharray="3 5"/>` + it.map((o, i) => { const x = i * bw + (bw - w) / 2, c = x + w / 2, on = i === 6, h = Math.max(0, H - B - y(o.v)); return (o.v ? `<rect x="${x.toFixed(1)}" y="${y(o.v).toFixed(1)}" width="${w}" height="${h.toFixed(1)}" rx="7" fill="var(--${col})" opacity="${on ? 1 : 0.5}"><title>${fmtShort(o.x)}: ${nf0.format(o.v)} ${u}</title></rect><text class="val${on ? " cur" : ""}" x="${c.toFixed(1)}" y="${(y(o.v) - 6).toFixed(1)}" text-anchor="middle">${nf0.format(o.v)}</text>` : "") + `<text class="${on ? "cur" : ""}" x="${c.toFixed(1)}" y="${H - 5}" text-anchor="middle">${on && k === todayKey() ? "Dnes" : DAYS_SHORT[parseKey(o.x).getDay()]}</text>`; }).join("") + `</svg>`;
+    $("fwRings").innerHTML = [["protein", "Bílkoviny", "#E0527A", "#FF9DB5"], ["carbs", "Sacharidy", "#F08A24", "#FFD75E"], ["fat", "Tuky", "#3F86F0", "#A8CCFF"]].map(([id, n, a1, a2]) => { const t = T[id], v = d[id] || 0, l = t ? t - v : null; return `<div><span class="rg">${ringSvg("rg" + id, t ? v / t : 0, a1, a2, 15)}<b>${l == null ? "—" : l > 0 ? nf0.format(l) + "<small>g chybí</small>" : "✓<small>splněno</small>"}</b></span>${n}</div>`; }).join("");
+  }
+  // karta jídla je jen jedna: v Jídle leží dole, jinak na Dnes nad tréninkem
+  function placeFood(inFood) { const c = $("foodCard"); if (inFood) { if (c.parentNode !== $("foodSlot")) $("foodSlot").appendChild(c); } else if (c.parentNode !== $("v-today")) $("v-today").insertBefore(c, $("trainCard")); }
 
   let toggleItem = () => {}; // odškrtnutí tréninku / návyku (karta Trénink, Návyky i „Co dnes musíš“)
   function bindToday() {
@@ -527,7 +625,6 @@
   const goalWeight = k => goalLive(k).find(g => g.type === "weight" && k <= g.to && !goalInfo(g, k).done) || null;
   const fmtDay = k => parseKey(k).toLocaleDateString("cs-CZ", { day: "numeric", month: "numeric" });
   const goalName = g => g.type === "hm" ? "Půlmaraton pod " + fmtRace(g.target) : g.type === "weight" ? "Váha " + fmtKg(g.target) + " kg" : g.type === "custom" ? (g.name || "Cíl") + (g.target ? " " + fmtKg(g.target) + (g.unit ? " " + g.unit : "") : "") : (LIFTS[g.ex] || g.ex) + " " + fmtKg(g.target) + " kg × " + (g.reps || 1);
-  const goalShort = g => g.type === "custom" ? (g.name || "Cíl") : goalName(g);
   function goalBest(g, k) { // lift: nejlepší série od začátku cíle (jinak poslední před ním)
     const h = liftHistory(g.ex, addDays(k, 1)); if (!h.length) return null;
     const rec = h.filter(x => x.k >= g.from), pool = rec.length ? rec : h.slice(-1);
@@ -596,19 +693,11 @@
       <div class="gtrack"><i style="width:${Math.max(gi.pct * 100, 2).toFixed(1)}%"></i>${gi.st === "done" || gi.yesno ? "" : `<em style="left:${(gi.expPct * 100).toFixed(1)}%" title="kde bys měl být dnes"></em>`}</div>
       ${lines.map(x => `<p class="gsub">${x}</p>`).join("")}</div>`;
   }
-  function renderGoalLines() {
-    const tk = todayKey(), live = goalLive(tk);
-    $("heroGoal").hidden = live.length > 0;
-    $("goalLines").innerHTML = live.map(g => { const gi = goalInfo(g, tk), c = GST[gi.st][0];
-      const when = gi.st === "done" ? "splněno ✓" : gi.st === "miss" ? "termín minul" : gi.left ? "za " + gi.left + " " + dni(gi.left) : "dnes";
-      const val = (gi.yesno || gi.st === "done" || gi.now == null ? "" : g.type === "weight" ? " · Ø " + nf1.format(gi.now) + " kg" : g.type === "custom" ? " · " + fmtKg(gi.now) + "/" + fmtKg(gi.tgt) : g.type === "hm" ? " · teď " + fmtRace(gi.now) : "");
-      return `<div class="gline ${c}"><div><b>${esc(goalShort(g))}</b> ${when}${val}</div><span class="gl-track"><i style="width:${Math.max(gi.pct * 100, 2).toFixed(1)}%"></i></span></div>`; }).join("");
-  }
   function renderGoals() {
     const tk = todayKey(), k = state.key, live = goalLive(tk);
-    renderGoalLines();
+    $("heroGoal").hidden = live.length > 0;
     const wk = wgList(mondayOf(tk));
-    $("goalCard").hidden = k !== tk || !(live.length || wk.length);
+    $("goalCard").hidden = k !== tk;
     if (k !== tk) { $("goalToday").innerHTML = ""; return; }
     $("goalToday").innerHTML = (wk.length ? `<p class="gsec">Tento týden</p>${wkHtml(mondayOf(tk), true)}` : "") + (live.length ? `<p class="gsec">Cíle</p>` + live.map(g => goalRow(g, tk)).join("") : "");
   }
@@ -636,7 +725,7 @@
   }
   function renderGoalTip() {
     const w = (state.gsType || "weight") === "weight" ? weightDate(num($("gsTarget").value)) : null; $("gsTip").hidden = !w; if (!w) return;
-    $("gsTip").innerHTML = `<span>Teď Ø ${nf1.format(w.now)} kg. Zdravým tempem ${String(w.rate).replace(".", ",")} kg týdně tam budeš <b>${fmtDate(w.aim)}</b>. Termín s rezervou 2 týdny: <b>${fmtDate(w.to)}</b>.</span><button type="button" class="btn sm" id="gsTipUse">Použít</button>`;
+    $("gsTip").innerHTML = `<span>Teď Ø ${nf1.format(w.now)} kg. Zdravým tempem ${String(w.rate).replace(".", ",")} kg týdně tam budeš <b>${parseKey(w.aim).toLocaleDateString("cs-CZ")}</b>. Termín s rezervou 2 týdny: <b>${parseKey(w.to).toLocaleDateString("cs-CZ")}</b>.</span><button type="button" class="btn sm" id="gsTipUse">Použít</button>`;
   }
   function bindGoals() {
     $("gsTarget").addEventListener("input", renderGoalTip);
@@ -838,7 +927,7 @@
   function renderRunLog(k) {
     const d = state.days[k] || {}, p = planOf(k), l = d.runLog || {};
     const pz = isVisit(k) ? null : pauseOf(k);
-    const show = k <= todayKey() && (pz ? pz.type === "vac" && d.vacTrain === "beh" && d.training : p.type === "run" || !!runLogOut(l));
+    const show = k <= todayKey() && (pz ? pz.type === "vac" && d.vacTrain === "beh" && d.training : p.type === "run" || !!runLogOut(l) || state.rlOpen === k);
     $("runLog").hidden = !show; if (!show) return;
     $("rlFeel").innerHTML = [1, 2, 3, 4, 5].map(n => `<button type="button" class="en${l.feel === n ? " on" : ""}" data-feel="${n}" aria-pressed="${l.feel === n}">${n}</button>`).join("");
     $("rlFeelTxt").textContent = l.feel ? FEEL[l.feel] : "1 = lehké, 5 = na doraz";
@@ -1219,18 +1308,21 @@
     const all = [].concat(...Object.keys(state.days).sort().map(k => logsOf(k)));
     const last28 = all.filter(x => x.k > addDays(tk, -28)), paces = last28.map(x => paceOf(x.l)).filter(Boolean), hrs = last28.map(x => x.l.hr).filter(Boolean);
     const avg4 = weeks.slice(4).reduce((a, w) => a + w.km, 0) / 4;
-    const tile = (l, v, sub) => `<div class="kpi"><div class="l">${l}</div><div class="v sm">${v}</div><div class="s">${sub}</div></div>`;
-    $("runStats").innerHTML = tile("Tento týden", nf1.format(cur.km) + " km", cur.n + "×" + (cur.mkm ? " · z toho ranní " + nf1.format(cur.mkm) + " km" : "") + " · minule " + nf1.format(prev.km) + " km") + tile("Ø 4 týdny", nf1.format(avg4) + " km", "za týden")
-      + tile("Ø tempo", paces.length ? fmtPace(avg(paces)) : "—", "28 dní") + tile("Ø tep", hrs.length ? nf0.format(avg(hrs)) : "—", "28 dní");
+    const pw = planWeek(mon), n3 = (l, v, sub) => `<div><small>${l}</small><b>${v}</b>${sub ? `<small>${sub}</small>` : ""}</div>`, mor = weeks.some(w => w.mkm);
+    $("runNow").innerHTML = nf1.format(cur.km) + "<small>km</small>";
+    $("runSide").innerHTML = pw && racePrep() ? `<b>plán ${nf1.format(pw.km)} km</b><small>minule ${nf1.format(prev.km)} km</small>` : `<b>minule ${nf1.format(prev.km)} km</b><small>${cur.n}× běh${cur.mkm ? ", z toho ranní " + nf1.format(cur.mkm) + " km" : ""}</small>`;
+    $("runStats").innerHTML = n3("Ø tempo", paces.length ? fmtPace(avg(paces)) : "—", "28 dní") + n3("Ø tep", hrs.length ? nf0.format(avg(hrs)) : "—", "28 dní") + n3("Ø týden", nf1.format(avg4) + " km", "4 týdny");
     const mInc = morningCounts(mon), base = runBaseKm(mon, mInc), curV = runWeekKm(mon, null, mInc);
     $("runStatus").innerHTML = !all.length ? '<span class="status none">Sbírám data</span>' : base != null && curV.km > base * 1.1 + 1 ? '<span class="status warn">Objem roste o víc než 10 %</span>' : '<span class="status good">Objem v pohodě</span>';
-    if (all.length) weekBars($("runChart"), weeks.map(w => ({ m: w.m, parts: [{ v: w.km - (w.mkm || 0), fill: "var(--ink)" }, { v: w.mkm || 0, fill: "var(--soft)" }], label: w.km ? nf0.format(w.km) + " km" : "" })), { min: 5, aria: "Km po týdnech" });
+    if (all.length) weekBars($("runChart"), weeks.map(w => ({ m: w.m, parts: [{ v: w.km - (w.mkm || 0), fill: "var(--good)" }, { v: w.mkm || 0, fill: "var(--soft)" }], label: w.km ? nf0.format(w.km) : "" })), { min: 5, aria: "Km po týdnech" }), mor && $("runChart").insertAdjacentHTML("beforeend", `<div class="legend"><span><i class="lg-bar" style="background:var(--good)"></i>hlavní běhy</span><span><i class="lg-bar" style="background:var(--soft)"></i>ranní</span></div>`);
     else $("runChart").innerHTML = `<p class="empty">Zatím žádné zapsané běhy. Po běhu dej na Dnes „Ze screenshotu“.</p>`;
     const best = min => { const c = all.filter(x => x.l.km >= min && paceOf(x.l)); return c.length ? c.reduce((a, x) => paceOf(x.l) < paceOf(a.l) ? x : a) : null; };
     const longest = all.filter(x => x.l.km).reduce((a, x) => !a || x.l.km > a.l.km ? x : a, null);
-    const rec = (l, x, v) => `<div class="rec"><div class="rl">${l}</div><div class="rv">${x ? v : "—"}</div><div class="rs">${x ? fmtShort(x.k) : "zatím nic"}</div></div>`;
-    $("runRecs").innerHTML = rec("Nejdelší běh", longest, longest && nf1.format(longest.l.km) + " km") + [[5, "5+ km"], [10, "10+ km"], [21, "21+ km"]].map(([m, t]) => { const x = best(m); return rec("Nejrychlejší " + t, x, x && fmtPace(paceOf(x.l))); }).join("");
-    $("runList").innerHTML = all.length ? all.slice(-10).reverse().map(x => `<li><span>${DAYS_SHORT[parseKey(x.k).getDay()]} ${fmtShort(x.k)}${x.m ? " <em>ranní</em>" : ""}</span><b>${x.l.km ? nf1.format(x.l.km) + " km" : "—"}</b><span>${[fmtDur(x.l.sec), fmtPace(paceOf(x.l)), x.l.hr && x.l.hr + " tep", x.l.feel && FEEL[x.l.feel]].filter(Boolean).join(" · ")}</span></li>`).join("") : `<li class="empty">Zatím nic.</li>`;
+    const rt = (x, km) => x && fmtDur(Math.round(paceOf(x.l) * km)), sub = x => x ? fmtPace(paceOf(x.l)) + " · " + fmtShort(x.k) : "zatím nic", b5 = best(5), b10 = best(10), b21 = best(21);
+    $("runRecs").innerHTML = n3("5 km", b5 ? rt(b5, 5) : "—", sub(b5)) + n3("10 km", b10 ? rt(b10, 10) : "—", sub(b10)) + (b21 ? n3("Půlka", rt(b21, HM_KM), sub(b21)) : "") + n3("Nejdelší", longest ? nf1.format(longest.l.km) + " km" : "—", longest ? fmtShort(longest.k) : "zatím nic");
+    $("runList").innerHTML = all.length ? all.slice(-6).reverse().map(x => `<li><div class="sp"><span>${DAYS_SHORT[parseKey(x.k).getDay()]} ${fmtShort(x.k)}${x.m ? " <em>ranní</em>" : ""}${x.l.max ? " <em>na plno</em>" : ""}</span><span>${x.l.feel ? FEEL[x.l.feel] : ""}</span></div><div class="n4"><b class="bignum">${x.l.km ? nf1.format(x.l.km) : "—"}<small>km</small></b>${[["tempo", fmtPace(paceOf(x.l)).replace("/km", "")], ["čas", fmtDur(x.l.sec)], ["tep", x.l.hr]].map(v => `<div><small>${v[0]}</small><b>${v[1] || "—"}</b></div>`).join("")}</div></li>`).join("") : `<li class="empty">Zatím nic.</li>`;
+    const f = runFitness(tk), ae = aerobic(tk);
+    $("runTiles").innerHTML = `<div class="card tile"><span class="tl">Odhad půlky</span><span class="tv">${f && f.solid ? fmtRace(f.hm) : "—"}</span><em>${f && f.solid ? "cíl " + fmtRace(hmGoalSec()) : "čeká na běh naplno"}</em></div><div class="card tile"><span class="tl">Tempo v klidu</span><span class="tv">${ae ? fmtPace(ae.now) : "—"}</span><em>${ae ? (ae.diff == null || Math.abs(ae.diff) < 1 ? "při tepu 150" : `<span class="wchg ${ae.diff <= 0 ? "good" : "warn"}">${Math.round(Math.abs(ae.diff))} s ${ae.diff <= 0 ? "rychleji" : "pomaleji"}</span> při tepu 150`) : "zapisuj tep"}</em></div>`;
   }
 
   // ---------- ranní běh (návyk rannibeh): day.morningRun = {km, sec, hr, note, extra, fromPhoto} ----------
@@ -1339,6 +1431,7 @@
   function undoApply() {
     const sn = state.undo; if (!sn) return;
     flushSave(); clearTimeout(undoTimer); $("undoBar").hidden = true; state.undo = null;
+    if (sn.fn) { sn.fn(); return; }
     sn.d.forEach(([k, f]) => {
       const cur = state.days[k] || {}, lifts = { ...f.lifts };
       Object.keys(cur.lifts || {}).forEach(id => { if (!(id in lifts)) lifts[id] = null; });
@@ -1560,7 +1653,7 @@
   }
   function bindPause() {
     $("pauseEnd").onclick = () => { const k = state.key, p = pauseOf(k); if (p) endPause(p, p.type === "visit" ? k : todayKey()); };
-    $("visitStart").onclick = () => startVisit(state.key);
+    $("visitStart").onclick = () => { sheet("modeSheet", false); startVisit(state.key); };
     $("visitMore").onclick = () => { const p = pauseOf(state.key); if (p && p.type === "visit") extendVisit(p); };
     $("visitBox").addEventListener("click", e => { const b = e.target.closest("[data-vf]"); if (!b) return; patchDay({ visitFood: currentDay().visitFood === b.dataset.vf ? null : b.dataset.vf }, true); renderToday(); });
     $("pauseTrain").addEventListener("click", e => {
@@ -1608,7 +1701,7 @@
     const hs = habitsFor(k), hn = hs.filter(x => (d.habits || {})[x.k]).length;
     set("hab", ["Návyky", hn + " z " + hs.length + " splněno" + (mrunOf(k) ? " · ranní běh " + nf1.format(mrunOf(k).km || 0) + " km" : "")], hn === hs.length);
     const m = dayMeters(k);
-    set("climb", ["Disciplína", (m != null ? m + " ze 100" : PAUSE_NAME[(pauseOf(k) || {}).type] || "") + " · " + (dayStreak().cur ? dniV(dayStreak().cur) : "nová série")], m >= 80);
+    set("climb", ["Body dne", (m != null ? m + " ze 100" : PAUSE_NAME[(pauseOf(k) || {}).type] || "") + " · " + (dayStreak().cur ? dniV(dayStreak().cur) : "nová série")], m >= 80);
   }
   function bindFolds() {
     Object.keys(FOLDS).forEach(name => {
@@ -1827,9 +1920,8 @@
   }
   function renderRaceLine(k) {
     const ph = racePhase(k), el = $("raceLine");
-    if (!ph) { el.hidden = true; return; }
-    el.hidden = false;
-    el.innerHTML = ph.id === "post" ? `<b>Po půlmaratonu</b> · regenerace` : ph.days === 0 ? `<b>Dnes půlmaraton!</b> · začni v klidu, zrychli až v druhé půlce` : `<b>Půlmaraton za ${ph.days} ${dni(ph.days)}</b> · ${esc(ph.name)}`;
+    $("racePill").hidden = el.hidden = !ph; if (!ph) return;
+    el.innerHTML = ph.id === "post" ? `<b>Po půlmaratonu</b><small>regenerace</small>` : ph.days === 0 ? `<b>Dnes půlmaraton!</b><small>začni v klidu</small>` : `<b>Půlmaraton</b><small>za ${ph.days} ${dni(ph.days)} · ${esc(ph.name)}</small>`;
   }
   // seznam týdnů: minulé od začátku přípravy (plán vs. skutečnost) + tento a další
   function raceWeeksHtml(k) {
@@ -1870,13 +1962,15 @@
     const f = runFitness(tk), v = raceVerdict(tk), days = daysBetween(tk, race), mon = tk < prep.from ? prep.from : mondayOf(tk), tot = weeksTo(prep.from, race) + 1, i = tot - weeksTo(mon, race), w = planWeek(mon), pn = painState(tk);
     const rows = runKeys(mon).map(k => { const l = runOf(k), t = runTextOf(k), st = l ? "done" : k < tk ? "miss" : k === tk ? "now" : ""; return `<li class="${st}"><button type="button" data-prepday="${k}"><span>${DAYS_SHORT[parseKey(k).getDay()]} ${fmtShort(k)}</span><b>${l ? (l.km ? nf1.format(l.km) + " km" : "hotovo") + (paceOf(l) ? " · " + fmtPace(paceOf(l)) : "") + " ✓" : t ? esc(t.split("\n")[0]) : "—"}</b></button></li>`; }).join("");
     box.innerHTML = `<div class="th"><p class="q">Půlmaraton za ${days} ${dni(days)}</p><span class="status ${v.c}">${esc(v.t)}</span></div>
-      <div class="rgoal"><div><span>Odhad teď</span><b>${f && f.solid ? fmtRace(f.hm) : "—"}</b></div><div><span>Trénujeme na</span><b>${fmtRace(raceTargetSec())}</b></div><div><span>Cíl</span><b>${fmtRace(hmGoalSec())}</b></div></div>
-      <p class="hint" style="margin:0 0 10px">${esc(v.s)}</p><div class="racetrack">${raceTrackHtml(mon)}</div>
+      <div class="fd prepring"><span class="rg">${ringSvg("rgP", f && f.solid ? Math.min(1, hmGoalSec() / f.hm) : 0, ...RCOL[v.c === "warn" ? "warn" : v.c === "bad" ? "bad" : "good"], 15)}<b>${f && f.solid ? fmtRace(f.hm) : "—"}<small>odhad teď</small></b></span><div class="rgoal"><div><span>Cíl</span><b>${fmtRace(hmGoalSec())}</b></div><div><span>Trénujeme na</span><b>${fmtRace(raceTargetSec())}</b></div></div></div>
+      <p class="hint" style="margin:0 0 10px">${esc(v.s)}</p><div class="racetrack">${raceTrackHtml(mon)}</div><p class="wsub">Km po týdnech až do závodu</p><div id="tcKm"></div>
       ${pn ? `<div class="planwarn"><b>Bolest z ${fmtShort(pn.k)}</b><p style="margin:4px 0 8px">${pn.lvl === 2 ? "Běh je teď stop, první bude krátký zkušební." : "Další běhy jsem zkrátil a dal lehce."}</p><button type="button" class="btn sm" data-prep="painok">Už nebolí</button></div>` : ""}
       <p class="wsub">Týden ${i} z ${tot} · ${esc(PHASES[w.phase].name)} · ${nf1.format(w.km)} km</p><ul class="rweek">${rows}</ul>
       ${v.kept != null ? `<p class="hint" style="margin:8px 0 0">Od začátku přípravy: ${v.kept} % plánovaných km, ${v.n} z ${v.of} běhů.</p>` : ""}
       <details class="det"><summary>Všechny týdny do závodu</summary><ul class="raceplan">${raceWeeksHtml(mon)}</ul></details>
       <button type="button" class="linkbtn" data-prep="edit">Změnit cíl</button>`;
+    const past = prep.base.filter(b => b.mon < mon).map(b => ({ m: b.mon, km: runWeekKm(b.mon, null, false).km })), next = (racePlan(mon) || []).map(x => ({ m: x.mon, km: x.km }));
+    weekBars($("tcKm"), past.concat(next).map(x => ({ m: x.m, parts: [{ v: x.km, fill: "var(--good)" }], label: x.km ? nf0.format(x.km) : "" })), { min: 10, cur: past.length, aria: "Km po týdnech až do závodu" });
   }
   function bindPrep() {
     $("tcPrep").addEventListener("click", e => {
@@ -1921,6 +2015,7 @@
   function bindTable() {
     $("tbTabs").addEventListener("click", e => { const b = e.target.closest("[data-t]"); if (!b) return; tbl.tab = b.dataset.t; tbl.ex = null; renderTable(); });
     $("tbBox").addEventListener("click", e => { const r = e.target.closest("[data-tbex]"); if (!r) return; tbl.ex = r.dataset.tbex; renderTable(); window.scrollTo(0, 0); });
+    $("strengthSum").addEventListener("click", e => { const b = e.target.closest("[data-lift]"); if (b) { openTable("gym"); tbl.ex = b.dataset.lift; renderTable(); } });
     $("tbAll").onclick = () => { tbl.ex = null; renderTable(); };
     $("tbBack").onclick = () => show(tbl.from || "overview");
     $("tbCopy").onclick = () => { const t = tableRows(); copyText([t.head].concat(t.rows).map(r => r.map(c => String(c).replace(/\s+/g, " ")).join("\t")).join("\n"), () => { $("tbMsg").textContent = "Zkopírováno ✓ Vlož do Excelu nebo Google Tabulky."; }, () => { $("tbMsg").textContent = "Kopírování nejde, zkus to znovu."; }); };
@@ -1993,10 +2088,11 @@
   function renderDiscCard() {
     const tk = todayKey(), mon = mondayOf(tk), dw = disciplineWeek(mon), ws = weekStreak();
     const weeks = [7, 6, 5, 4, 3, 2, 1, 0].map(i => { const m = addDays(mon, -7 * i), x = disciplineWeek(m); return { m, v: x ? x.score : null }; });
-    $("discStatus").innerHTML = `<span class="status ${discCls(dw && dw.score)}">${dw && dw.score != null ? dw.score + " %" : "Sbírám data"}</span>`;
+    { const v = dw ? dw.score : null; $("discNow").innerHTML = v != null ? v + "<small>% tento týden</small>" : "—"; $("discStatus").innerHTML = `<span class="status ${discCls(v)}">${v == null ? "Sbírám data" : v >= 80 ? "Drží" : v >= 60 ? "Kolísá" : "Padá"}</span>`; }
+    $("discHeat").innerHTML = Array.from({ length: 28 }, (_, i) => addDays(tk, i - 27)).map(x => { const v = dayMeters(x); return `<i${v == null ? ' class="no"' : ` style="background:color-mix(in srgb,var(--good) ${Math.max(8, v)}%,var(--in))"`} title="${fmtShort(x)}${v == null ? "" : ": " + v + " bodů"}"></i>`; }).join("");
     $("discParts").innerHTML = dw ? dw.parts.map(p => `<div class="dpart"><span>${p[0]}</span><i><b style="width:${p[1] == null ? 0 : Math.round(p[1] * 100)}%"></b></i><small>${p[1] == null ? "—" : esc(p[3])}</small></div>`).join("") : "";
     const ds = dayStreak();
-    $("discAlt").innerHTML = `<p class="dstreak"><b>${ds.cur}</b> ${dni(ds.cur)} v řadě aspoň 80 ze 100 <small>· rekord ${ds.best}</small></p>`;
+    $("discAlt").innerHTML = `${ds.cur} ${dni(ds.cur)} v řadě aspoň 80, rekord ${ds.best}`;
     $("discStreak").innerHTML = `<b>${ws.cur}</b> ${ws.cur === 1 ? "týden" : ws.cur >= 2 && ws.cur <= 4 ? "týdny" : "týdnů"} v řadě všechny tréninky <small>· rekord ${ws.best}</small>`;
     if (weeks.some(w => w.v != null)) { weekBars($("discChart"), weeks.map(w => ({ m: w.m, parts: [{ v: w.v || 0, fill: `var(--${w.v >= 80 ? "good" : w.v >= 60 ? "warn" : "bad"})` }], label: w.v != null ? w.v + " %" : "" })), { min: 100, target: 80, targetLabel: "cíl 80 %", aria: "Disciplína po týdnech" }); return; }
     $("discChart").innerHTML = `<p class="empty">Skóre se počítá z uzavřených dní. Zítra tu bude první číslo.</p>`;
@@ -2012,12 +2108,12 @@
     let g = `<line x1="0" x2="${W}" y1="${H - B}" y2="${H - B}" stroke="var(--line)"/>`;
     if (o.target) g += `<line x1="0" x2="${W}" y1="${y(o.target).toFixed(1)}" y2="${y(o.target).toFixed(1)}" stroke="var(--soft)" stroke-dasharray="3 4" opacity=".6"/><text x="2" y="${(y(o.target) - 4).toFixed(1)}">${esc(o.targetLabel || "")}</text>`;
     weeks.forEach((w, i) => {
-      const cur = i === weeks.length - 1, x = i * bw + (bw - bwid) / 2, t = tot(w);
+      const cur = i === (o.cur ?? weeks.length - 1), x = i * bw + (bw - bwid) / 2, t = tot(w);
       let base = 0, rects = "";
-      w.parts.forEach(p => { if (!p.v) return; const y0 = y(base), y1 = y(base + p.v); rects += `<rect x="${x.toFixed(1)}" y="${y1.toFixed(1)}" width="${bwid.toFixed(1)}" height="${Math.max(1.5, y0 - y1).toFixed(1)}" rx="3" fill="${p.fill}"/>`; base += p.v; });
-      g += `<g class="${cur ? "" : "past"}">${rects}</g>`;
-      if (t) g += `<text class="val${cur ? " cur" : ""}" x="${(x + bwid / 2).toFixed(1)}" y="${(y(t) - 5).toFixed(1)}" text-anchor="middle">${esc(w.label != null ? w.label : nf0.format(t))}</text>`;
-      g += `<text class="${cur ? "cur" : ""}" x="${(x + bwid / 2).toFixed(1)}" y="${H - 6}" text-anchor="middle">${cur ? "teď" : fmtShort(w.m)}</text>`;
+      w.parts.forEach(p => { if (!p.v) return; const y0 = y(base), y1 = y(base + p.v); rects += `<rect x="${x.toFixed(1)}" y="${y1.toFixed(1)}" width="${bwid.toFixed(1)}" height="${Math.max(1.5, y0 - y1).toFixed(1)}" rx="${Math.min(6, bwid / 3).toFixed(1)}" fill="${p.fill}"/>`; base += p.v; });
+      g += `<g class="${cur || o.cur != null && i > o.cur ? "" : "past"}">${rects}</g>`;
+      if (t && !(weeks.length > 12 && (i - (o.cur || 0)) % 2)) g += `<text class="val${cur ? " cur" : ""}" x="${(x + bwid / 2).toFixed(1)}" y="${(y(t) - 5).toFixed(1)}" text-anchor="middle">${esc(w.label != null ? w.label : nf0.format(t))}</text>`;
+      g += `<text class="${cur ? "cur" : ""}" x="${(x + bwid / 2).toFixed(1)}" y="${H - 6}" text-anchor="middle">${cur ? "teď" : weeks.length > 9 && (i - (o.cur || 0)) % 2 ? "" : fmtShort(w.m)}</text>`;
     });
     el.innerHTML = `<svg class="chart wbars" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(o.aria || "Graf po týdnech")}">${g}</svg>`;
   }
@@ -2035,10 +2131,12 @@
     const kc = d.kcal ?? null, pr = d.protein ?? null;
     const pct = (v, t) => t ? Math.min(100, (v || 0) / t * 100).toFixed(1) : 0;
     $("mKcal").textContent = kc != null ? nf0.format(kc) : "0";
-    $("mKcalT").textContent = "/ " + nf0.format(s.kcalTarget) + " kcal";
-    $("mKcalBar").style.width = pct(kc, s.kcalTarget) + "%";
+    $("mKcalT").textContent = "z " + nf0.format(s.kcalTarget) + " kcal";
+    const T = macroTargets(), fs = $("fRing"), old = fs.querySelector("svg"); if (old) old.remove(); fs.insertAdjacentHTML("afterbegin", ringSvg("rgK", s.kcalTarget ? (kc || 0) / s.kcalTarget : 0, ...RCOL.food, 15));
+    [["mCarb", d.carbs, T.carbs], ["mFat", d.fat, T.fat]].forEach(([id, v, t]) => { $(id).textContent = nf0.format(v || 0); $(id + "T").textContent = "/ " + nf0.format(t) + " g"; $(id + "Bar").style.width = pct(v, t) + "%"; });
+    $("ydayBtn").hidden = mealsOf(d).length > 0 || !mealsOf(state.days[addDays(state.key, -1)] || {}).length;
     $("mProt").textContent = pr != null ? nf0.format(pr) : "0";
-    $("mProtT").textContent = pt ? "/ " + pt + " g" : "/ ? g (zapiš váhu)";
+    $("mProtT").textContent = pt ? "/ " + pt + " g" : "zapiš váhu";
     $("mProtBar").style.width = pct(pr, pt) + "%";
     const left = s.kcalTarget - (kc || 0);
     $("kcalHint").textContent = kc == null ? "" : left > 0 ? "Chybí " + nf0.format(left) + " kcal" + (pt && pr != null && pt > pr ? " a " + nf0.format(pt - pr) + " g bílkovin" : "") : "Kalorický cíl splněn ✓";
@@ -2059,7 +2157,7 @@
     $("favEdit").textContent = food.favEdit ? "Hotovo" : "Upravit";
   }
   function setMeals(ms) {
-    const t = sumMeals(ms), d = currentDay();
+    const t = sumMeals(ms);
     const kcal = ms.length ? Math.round(t.kcal) : null, protein = ms.length ? Math.round(t.protein) : null;
     patchDay({ meals: ms, kcal, protein, carbs: ms.length ? Math.round(t.carbs) : null, fat: ms.length ? Math.round(t.fat) : null }, true);
     $("f-kcal").value = kcal ?? ""; $("f-prot").value = protein ?? "";
@@ -2260,12 +2358,12 @@
     if (avgPts.length > 1) {
       const d = avgPts.map((p, i) => (i ? "L" : "M") + sx(p.x).toFixed(1) + " " + sy(p.y).toFixed(1)).join(" ");
       const base = (H - B).toFixed(1);
-      line = `<defs><linearGradient id="wGrad" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--sage)" stop-opacity=".32"/><stop offset="1" stop-color="var(--sage)" stop-opacity="0"/></linearGradient></defs>
+      line = `<defs><linearGradient id="wGrad" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--good)" stop-opacity=".22"/><stop offset="1" stop-color="var(--good)" stop-opacity="0"/></linearGradient></defs>
         <path d="${d} L${sx(avgPts[avgPts.length - 1].x).toFixed(1)} ${base} L${sx(avgPts[0].x).toFixed(1)} ${base} Z" fill="url(#wGrad)"/>
-        <path d="${d}" fill="none" stroke="var(--sage)" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round"/>`;
+        <path d="${d}" fill="none" stroke="var(--good)" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>`;
     }
     const lastA = avgPts[avgPts.length - 1];
-    const end = lastA ? `<circle cx="${sx(lastA.x).toFixed(1)}" cy="${sy(lastA.y).toFixed(1)}" r="5.5" fill="var(--coral)" stroke="var(--card)" stroke-width="2.5"/>
+    const end = lastA ? `<circle cx="${sx(lastA.x).toFixed(1)}" cy="${sy(lastA.y).toFixed(1)}" r="5.5" fill="var(--good)" stroke="var(--card)" stroke-width="2.5"/>
       <text class="wend" x="${(sx(lastA.x) + 8).toFixed(1)}" y="${(sy(lastA.y) + 4).toFixed(1)}">${nf1.format(lastA.y)}</text>` : "";
     const ticks = n <= 31 ? [0, Math.round(n / 3), Math.round(2 * n / 3), n] : [0, Math.round(n / 2), n];
     const xl = ticks.map((x, i) => `<text x="${sx(x).toFixed(1)}" y="${H - 8}" text-anchor="${i === 0 ? "start" : i === ticks.length - 1 ? "end" : "middle"}">${fmtShort(addDays(k0, x))}</text>`).join("");
@@ -2295,7 +2393,8 @@
     // aktuální stav
     const now = avg7(tk), cw = weekWeight(mondayOf(tk), tk), cc = weekChange(cw.ch);
     $("wNow").innerHTML = now != null ? nf1.format(now) + "<small>kg · Ø 7 dní</small>" : "—";
-    $("wNowS").innerHTML = cw.ch != null ? `Tento týden zatím <span class="wchg ${cc.c}">${cc.v} · ${cc.t}</span> proti minulému` : cw.n ? "Tento týden " + cw.n + "× vážení · minulý týden bez dat" : "Tento týden zatím bez vážení";
+    $("wSide").innerHTML = cw.ch != null ? `<b class="wchg ${cc.c}">${cc.v}</b><small>za týden</small>` : "";
+    $("wNowS").innerHTML = cw.ch != null ? "" : cw.n ? "Tento týden " + cw.n + "× vážení · minulý týden bez dat" : "Tento týden zatím bez vážení";
     // týden po týdnu
     const weeks = [];
     for (let mon = mondayOf(tk), i = 0; weeks.length < 6 && i < 104; mon = addDays(mon, -7), i++) {
@@ -2580,10 +2679,10 @@
     if (pz) {
       const d = state.days[k] || {};
       $("coachReady").innerHTML = `<b class="rhead ${pz.type === "sick" ? "warn" : "good"}">${pz.type === "sick" ? "Odpočívej." : "Užij si to."}</b><p class="rwhy">${pz.type === "sick" ? (d.energy ? "Energie " + d.energy + "/5." : "Zapiš energii, ať vidíš, jak se lepšíš.") : pz.type === "visit" ? "Snaž se, jak to jde. Nic se nepočítá jako vynechané." : "Trénuj, jak to jde. Nic se nepočítá jako vynechané."}</p>`;
-    } else $("coachReady").innerHTML = r ? `<span class="rmini ${r.cls}">${r.score}</span><div><b class="rhead ${r.cls}">${r.head}</b><p class="rwhy">${esc(r.why)} <span>${r.facts.map(f => f[0] + " " + f[1]).join(" · ")}</span></p></div>` : `<p class="rwhy">Zapiš spánek a energii a kouč řekne, jestli dnes jet naplno.</p>`;
+    } else $("coachReady").innerHTML = r ? `<div><b class="rhead ${r.cls}">${r.head}</b><p class="rwhy">${esc(r.why)} <span>${r.facts.map(f => f[0] + " " + f[1]).join(" · ")}</span></p></div>` : `<p class="rwhy">Zapiš spánek a energii a kouč řekne, jestli dnes jet naplno.</p>`;
     renderClimb(k, plan, pz);
     const extra = pz ? plan : plan.filter(t => !t.id);
-    $("coachPlanT").textContent = "Dnešní plán";
+    $("coachPlanT").textContent = "Dnešní plán"; $("coachPlanDet").hidden = !extra.length; if (pz && ringUI.planK !== k) { ringUI.planK = k; $("coachPlanDet").open = true; }
     $("coachPlan").innerHTML = extra.map(t => `<div class="ctask"><i class="${t.done ? "y" : t.done === null ? "o" : ""}" aria-label="${t.done ? "hotovo" : t.done === null ? "večer" : "zbývá"}"></i><div><b>${esc(t.t)}</b><small>${esc(t.s)}</small></div></div>`).join("");
     const w = coachWatch(k);
     $("coachWatchWrap").hidden = !w.length;
@@ -2599,8 +2698,8 @@
       return { id, n, left: it.filter(x => x.st === "open").reduce((a, x) => a + x.m, 0), cnt: it.filter(x => x.st === "done").length + "/" + it.length, fail: it.some(x => x.st === "fail") };
     }).filter(Boolean);
   }
-  // barva: přes den bílá, zelená od 80; žlutá/červená až od 20:00
-  const ringCol = (m, h) => m >= 80 ? "var(--good)" : h < 20 ? "var(--ink)" : m >= 50 ? "var(--warn)" : "var(--bad)";
+  // barva: oranžová, zelená od 80 (silný den)
+  const ringCol = m => m >= 80 ? "var(--good)" : "url(#rgD)";
   function ringText(m, open, h, pz) {
     if (pz) return [pz.type === "sick" ? "Uzdrav se" : PAUSE_NAME[pz.type], pz.type === "sick" ? "Dnes se nic nepočítá a série se nepřeruší." : "Trénuj, jak to jde. Série se nepřeruší."];
     const need = 80 - m, one = open.filter(x => x.left >= need).sort((a, b) => a.left - b.left)[0], big = open[0], nm = x => x.n.toLowerCase();
@@ -2614,12 +2713,11 @@
     return ["Rozjeto", "Do silného dne chybí " + need + ". Teď: " + nm(big) + "."];
   }
   function drawRing() {
-    const v = Math.max(0, Math.min(100, ringUI.shown || 0)), R = 82, C = 2 * Math.PI * R, a = 288 * Math.PI / 180 - Math.PI / 2, h = new Date().getHours();
-    let g = `<circle cx="100" cy="100" r="${R}" fill="none" stroke="var(--line)" stroke-width="18"/>`;
-    g += `<line x1="${(100 + (R - 13) * Math.cos(a)).toFixed(1)}" y1="${(100 + (R - 13) * Math.sin(a)).toFixed(1)}" x2="${(100 + (R + 13) * Math.cos(a)).toFixed(1)}" y2="${(100 + (R + 13) * Math.sin(a)).toFixed(1)}" stroke="var(--soft)" stroke-width="2"/>`;
+    const v = Math.max(0, Math.min(100, ringUI.shown || 0)), R = 83.5, C = 2 * Math.PI * R;
+    let g = `<defs><linearGradient id="rgD" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#FF9F2E"/><stop offset="1" stop-color="#FFE07A"/></linearGradient></defs><circle cx="100" cy="100" r="${R}" fill="none" stroke="var(--track)" stroke-width="17"/>`;
     if (ringUI.pop > 0.01) g += `<circle cx="100" cy="100" r="${R}" fill="none" stroke="var(--good)" stroke-opacity="${(ringUI.pop * 0.3).toFixed(2)}" stroke-width="${(18 + ringUI.pop * 22).toFixed(1)}"/>`;
-    if (v > 0.3) g += `<circle cx="100" cy="100" r="${R}" fill="none" stroke="${ringCol(v, h)}" stroke-width="18" stroke-linecap="round" stroke-dasharray="${(C * v / 100).toFixed(1)} ${C.toFixed(1)}" transform="rotate(-90 100 100)"/>`;
-    g += `<text x="100" y="114" text-anchor="middle" class="dnum">${ringUI.pz ? "–" : Math.round(v)}</text><text x="100" y="138" text-anchor="middle" class="dlab">${ringUI.pz ? "pauza" : "dnes ze 100"}</text>`;
+    if (v > 0.3) g += `<circle cx="100" cy="100" r="${R}" fill="none" stroke="${ringCol(v)}" stroke-width="17" stroke-linecap="round" stroke-dasharray="${(C * v / 100).toFixed(1)} ${C.toFixed(1)}" transform="rotate(-90 100 100)"/>`;
+    g += `<text x="100" y="117" text-anchor="middle" class="dnum">${ringUI.pz ? "–" : Math.round(v)}</text>`;
     $("dRing").innerHTML = g;
   }
   function ringFrame(now) {
@@ -2658,7 +2756,7 @@
       const id = b.dataset.must, fold = { training: "train", habits: "hab", food: "food", sleep: "rano" }[id]; if (folds()[fold]) setFold(fold, false);
       const el = id === "sleep" ? $("f-bed") : $(FOLDS[fold]); el.scrollIntoView({ behavior: "smooth", block: id === "sleep" ? "center" : "start" }); if (id === "sleep") el.focus({ preventScroll: true });
     });
-    setInterval(() => { if (state.view === "today" && state.key === todayKey() && !document.hidden) renderCoach(); }, 300000); // texty podle denní doby
+    setInterval(() => { if ((state.view === "today" || state.view === "food") && state.key === todayKey() && !document.hidden) renderCoach(); }, 300000); // texty podle denní doby
   }
 
 
@@ -2913,13 +3011,13 @@
       g += `<text x="0" y="${y + 3}"${today ? ' class="hi"' : ""}>${DAYS_SHORT[parseKey(n.k).getDay()].toUpperCase()}</text>`;
       if (n.b != null && n.w != null) {
         const late = n.b > SLEEP_WIN[1];
-        g += `<line x1="${sx(n.b).toFixed(1)}" x2="${sx(n.w).toFixed(1)}" y1="${y}" y2="${y}" stroke="${late ? "var(--warn)" : "var(--ink)"}" stroke-width="8" stroke-linecap="round"><title>${fmtShort(n.k)}: ${fmtMin(n.b)}–${fmtMin(n.w)}</title></line>`;
+        g += `<line x1="${sx(n.b).toFixed(1)}" x2="${sx(n.w).toFixed(1)}" y1="${y}" y2="${y}" stroke="${late ? "var(--warn)" : "var(--vio)"}" stroke-width="8" stroke-linecap="round"><title>${fmtShort(n.k)}: ${fmtMin(n.b)}–${fmtMin(n.w)}</title></line>`;
         g += `<text x="${W}" y="${y + 3}" text-anchor="end" class="hi">${Math.floor(n.h)}:${String(Math.round((n.h % 1) * 60)).padStart(2, "0")}</text>`;
       } else g += `<text x="${W}" y="${y + 3}" text-anchor="end">—</text>`;
     });
     const lateN = have.filter(n => n.b > SLEEP_WIN[1]).length;
     return `<svg class="chart slp" viewBox="0 0 ${W} ${H}" role="img" aria-label="Spánek po nocích: kdy jsi usnul a vstal">${g}</svg>
-      <div class="legend"><span><i class="lg-bar" style="background:var(--ink)"></i>usnul do 23:30</span><span><i class="lg-bar" style="background:var(--warn)"></i>pozdě${lateN ? " (" + lateN + "×)" : ""}</span><span><i class="lg-bar" style="background:var(--ink);opacity:.25"></i>cíl 22:30–23:30</span></div>`;
+      <div class="legend"><span><i class="lg-bar" style="background:var(--vio)"></i>usnul do 23:30</span><span><i class="lg-bar" style="background:var(--warn)"></i>pozdě${lateN ? " (" + lateN + "×)" : ""}</span><span><i class="lg-bar" style="background:var(--ink);opacity:.25"></i>cíl 22:30–23:30</span></div>`;
   }
 
   // ---------- návyky: tabulka týdne (návyk × den) ----------
@@ -2992,6 +3090,20 @@
     const pts = h.map((x, i) => [P + (W - 2 * P) * i / (h.length - 1), H - P - (H - 2 * P) * (x.e - lo) / rg]);
     return `<svg class="spark" viewBox="0 0 ${W} ${H}" role="img" aria-label="Vývoj síly"><polyline points="${pts.map(p => p.map(v => v.toFixed(1)).join(",")).join(" ")}" fill="none" stroke="var(--cobalt)" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>${pts.map((p, i) => `<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="${i === pts.length - 1 ? 4 : 2.5}" fill="${i === pts.length - 1 ? "var(--coral)" : "var(--cobalt)"}"/>`).join("")}</svg>`;
   }
+  // hlavní cviky velkým číslem: teď, stav, graf, před měsícem, rekord, změna
+  function bigLifts(w) {
+    const tk = todayKey(), st = Object.fromEntries(strengthTable().map(x => [x.id, x])), ids = MAIN_LIFTS.filter(id => st[id]);
+    strengthTable().forEach(x => { if (ids.length < 5 && !ids.includes(x.id)) ids.push(x.id); });
+    return ids.map(id => {
+      const h = liftHistory(id), x = st[id], old = h.filter(y => y.k <= addDays(tk, -28)).pop() || h[0], l = x.last, dw = l.w - old.w, dr = (l.r || 0) - (old.r || 0);
+      const ch = old === l ? "—" : dw ? (dw > 0 ? "+" : "−") + fmtKg(Math.abs(dw)) + " kg" : dr ? (dr > 0 ? "+" : "−") + Math.abs(dr) + " opak." : "stejně";
+      return `<button type="button" class="bigl" data-lift="${esc(id)}"><span class="sp"><span>${esc(x.name)}</span><span class="wchg ${x.st[0] || "none"}">${esc(x.st[1])}</span></span><span class="sp"><b class="bignum">${fmtKg(l.w)}<small>kg${l.r ? " × " + l.r : ""}</small></b>${miniLine(h.slice(-10))}</span><span class="n3"><span><small>${old.k <= addDays(tk, -28) ? "před měsícem" : "poprvé"}</small><b>${fmtKg(old.w)}${old.r ? " × " + old.r : ""}</b></span><span><small>rekord</small><b>${fmtKg(x.best.w)}${x.best.r ? " × " + x.best.r : ""}</b></span><span><small>změna</small><b>${ch}</b></span></span></button>`;
+    }).join("");
+  }
+  function miniLine(h) {
+    if (h.length < 2) return ""; const W = 110, H = 38, es = h.map(x => x.e), lo = Math.min(...es), rg = Math.max(...es) - lo || 1, p = h.map((x, i) => [5 + (W - 10) * i / (h.length - 1), H - 6 - (H - 12) * (x.e - lo) / rg]), e = p[p.length - 1];
+    return `<svg class="mini" viewBox="0 0 ${W} ${H}" aria-hidden="true"><polyline points="${p.map(v => v.map(n => n.toFixed(1)).join(",")).join(" ")}" fill="none" stroke="var(--good)" stroke-width="2.500" stroke-linecap="round" stroke-linejoin="round"/><circle cx="${e[0].toFixed(1)}" cy="${e[1].toFixed(1)}" r="4" fill="var(--good)"/></svg>`;
+  }
   function renderStrength() {
     const box = $("strengthBox"), w = box.clientWidth;
     const seen = new Set();
@@ -3025,16 +3137,8 @@
       if (old === last) return; of++; if (last.e > old.e * 1.005) up++;
       if (liftStalled(h)) stuck.push(LIFTS[id]);
     });
-    const moves = Object.keys(LIFTS).map(id => {
-      const h = liftHistory(id); if (h.length < 2) return null;
-      const old = h.filter(x => x.k <= addDays(tk, -28)).pop() || h[0], last = h[h.length - 1];
-      if (old === last) return null;
-      const dw = last.w - old.w, dr = last.r != null && old.r != null ? last.r - old.r : 0;
-      return { id, last, pct: (last.e - old.e) / old.e, amt: dw ? (dw > 0 ? "+" : "−") + fmtKg(Math.abs(dw)) + " kg" : dr ? (dr > 0 ? "+" : "−") + Math.abs(dr) + " opak." : "=" };
-    }).filter(Boolean).sort((a, b) => b.pct - a.pct).slice(0, 3);
-    const top = moves.length ? `<ul class="toplifts">${moves.map(m => `<li><span>${esc(LIFTS[m.id])}</span><b>${fmtLift(m.last)}</b><em class="cmp ${m.pct > 0.005 ? "up" : m.pct < -0.005 ? "down" : "eq"}">${m.pct > 0.005 ? "▲ " : m.pct < -0.005 ? "▼ " : ""}${m.amt}</em></li>`).join("")}</ul>` : "";
     $("strengthSum").innerHTML = of ? `<div class="verdict ${up / of >= 0.6 ? "good" : up / of >= 0.3 ? "warn" : "bad"}"><b>Silnější v ${up} z ${of} cviků</b> za poslední 4 týdny</div>` +
-      (stuck.length ? `<div class="hint" style="margin:6px 0 0">Stojí na místě (3× stejně): <b>${stuck.map(esc).join(", ")}</b> – přidej opakování nebo váhu.</div>` : "") + top : `<div class="hint" style="margin:0">Srovnání se ukáže po 2 trénincích u cviku.</div>`;
+      (stuck.length ? `<div class="hint" style="margin:6px 0 0">Stojí na místě (3× stejně): <b>${stuck.map(esc).join(", ")}</b> – přidej opakování nebo váhu.</div>` : "") + bigLifts(w) : bigLifts(w) + `<div class="hint" style="margin:0">Srovnání se ukáže po 2 trénincích u cviku.</div>`;
     box.innerHTML = rows || `<p class="empty">Zatím žádné zapsané váhy. U každého cviku zapisuj váhu × opakování nejtěžší série a tady uvidíš, jak síla roste.</p>`;
   }
 
@@ -3194,7 +3298,7 @@ Na konec přidej tabulku mých posledních 10 běhů: datum, typ, km, čas, prů
     const applyTheme = t => {
       if (t === "dark") document.documentElement.setAttribute("data-theme", "dark"); else document.documentElement.removeAttribute("data-theme");
       $("themeBtn").textContent = "Motiv: " + names[t];
-      const m = document.querySelector('meta[name="theme-color"]'); if (m) m.setAttribute("content", t === "dark" ? "#000000" : "#F1F1EF");
+      const m = document.querySelector('meta[name="theme-color"]'); if (m) m.setAttribute("content", t === "dark" ? "#0A0B0D" : "#F1F1EF");
     };
     let th = "dark"; try { th = localStorage.getItem("tvt-theme2") === "light" ? "light" : "dark"; } catch (e) {}
     applyTheme(th);
@@ -3927,15 +4031,16 @@ Na konec přidej tabulku mých posledních 10 běhů: datum, typ, km, čas, prů
   // ---------- views ----------
   function show(view) {
     state.view = view;
-    ["today", "overview", "coach", "notes", "settings", "review", "plan", "table"].forEach(v => { $("v-" + v).hidden = v !== view; });
-    document.querySelectorAll("#tabs button").forEach(b => b.setAttribute("aria-current", b.dataset.view === view ? "true" : "false"));
+    placeFood(view === "food"); sheet("addSheet", false); sheet("modeSheet", false);
+    ["today", "food", "overview", "coach", "notes", "settings", "review", "plan", "table"].forEach(v => { $("v-" + v).hidden = v !== view; });
+    document.querySelectorAll("#tabs button[data-view], #openSet").forEach(b => b.setAttribute("aria-current", b.dataset.view === view || view === "food" && b.dataset.view === "today" ? "true" : "false"));
     renderCurrent();
     if (view === "notes" && calOpen()) calAuto();
     window.scrollTo(0, 0);
   }
   function renderCurrent() {
     syncEx();
-    if (state.view === "today") renderToday();
+    if (state.view === "today" || state.view === "food") renderToday();
     else if (state.view === "overview") renderOverview();
     else if (state.view === "review") renderReview();
     else if (state.view === "plan") renderPlan();
@@ -4009,7 +4114,7 @@ Na konec přidej tabulku mých posledních 10 běhů: datum, typ, km, čas, prů
     });
     $("rvGoal").addEventListener("keydown", e => { if (e.key === "Enter" && e.target.id === "rvText") { e.preventDefault(); $("rvSave").click(); } });
     $("rvHad").addEventListener("click", e => { const b = e.target.closest("[data-wgdone]"); if (b) wgToggle(state.rvWeek || reviewWeekDefault(), Number(b.dataset.wgdone)); });
-    bindToday(); bindLifts(); bindWeekBox(); bindFood(); bindSettings(); bindRunProfile(); bindRunCoach(); bindPrep(); bindTable(); bindMorningRun(); bindPlan(); bindPause(); bindGoals(); bindSleepPlan(); bindFolds(); bindBackup(); bindCoachView();
+    bindToday(); bindLifts(); bindWeekBox(); bindFood(); bindSettings(); bindRunProfile(); bindRunCoach(); bindPrep(); bindTable(); bindMorningRun(); bindPlan(); bindPause(); bindGoals(); bindSleepPlan(); bindFolds(); bindBackup(); bindCoachView(); bindSheets();
     $("openPlan").onclick = () => openPlan("today"); $("openPlan2").onclick = () => openPlan("settings"); bindAuth(); bindNotes(); bindTasks(); bindCal(); bindClimb();
     $("mapPrev").onclick = () => { state.mapYear = (state.mapYear || Number(todayKey().slice(0, 4))) - 1; renderYearMap(); };
     $("mapNext").onclick = () => { state.mapYear = (state.mapYear || Number(todayKey().slice(0, 4))) + 1; renderYearMap(); };
@@ -4027,7 +4132,7 @@ Na konec přidej tabulku mých posledních 10 běhů: datum, typ, km, čas, prů
       store.watchNotes(ns => { state.notes = ns; state.notesLoaded = true; seedKodex(); checkReminders(); if (state.view === "notes") renderNotes(); else if (state.view === "today") renderTaskBanner(); });
       store.watchDays(days => {
         state.daysLoaded = true;
-        const editing = state.view === "today" && document.activeElement && /^(INPUT|TEXTAREA)$/.test(document.activeElement.tagName);
+        const editing = (state.view === "today" || state.view === "food") && document.activeElement && /^(INPUT|TEXTAREA)$/.test(document.activeElement.tagName);
         const pendingKey = saveTimer ? state.key : null;
         if (pendingKey) days[pendingKey] = state.days[pendingKey];
         state.days = days; state.daysLoaded = true;
@@ -4039,7 +4144,7 @@ Na konec přidej tabulku mých posledních 10 běhů: datum, typ, km, čas, prů
     });
 
     // přepnutí dne o půlnoci / návrat do appky
-    let rz; window.addEventListener("resize", () => { clearTimeout(rz); rz = setTimeout(() => { if (state.view === "overview") renderOverview(); }, 200); });
+    let rz; window.addEventListener("resize", () => { clearTimeout(rz); rz = setTimeout(() => { if (state.view === "overview") renderOverview(); else if (state.view === "food") renderFoodWeek(); }, 200); });
     let lastToday = todayKey();
     window.addEventListener("pagehide", flushSave);
     document.addEventListener("visibilitychange", () => {

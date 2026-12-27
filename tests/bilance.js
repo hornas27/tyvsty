@@ -23,7 +23,7 @@ const { chromium } = require('playwright'); const SP = process.env.OUT;
   await p.goto(process.env.DEMO_URL); await p.waitForTimeout(400); await p.evaluate(seed); await p.reload(); await p.waitForTimeout(800);
   const banner = await p.isVisible('#sumBanner');
   await p.click('#sumBannerBtn'); await p.waitForTimeout(400);
-  const rv = await p.evaluate(() => ({ title: document.getElementById('rvTitle').textContent, rows: [...document.querySelectorAll('.rvrow')].map(x => x.innerText.replace(/\s+/g, ' ').trim()),
+  const rv = await p.evaluate(() => ({ title: document.getElementById('rvTitle').textContent, rows: [...document.querySelectorAll('.rvrow')].map(x => x.textContent.replace(/\s+/g, ' ').trim()),
     goalWk: document.getElementById('rvGoalWk').textContent, sug: [...document.querySelectorAll('[data-sug]')].map(x => x.textContent) }));
   await p.screenshot({ path: SP + '/b1_review.png', fullPage: true });
   await p.click('[data-sug] >> nth=0'); await p.waitForTimeout(400);
@@ -35,7 +35,7 @@ const { chromium } = require('playwright'); const SP = process.env.OUT;
   const p2 = await ctx.newPage(); p2.on('pageerror', e => errs.push('P2 ' + e.message));
   await p2.clock.install({ time: new Date('2026-11-24T08:00:00') });
   await p2.goto(process.env.DEMO_URL); await p2.waitForTimeout(800);
-  const plan = await p2.$$eval('#coachPlan .ctask', e => e.map(x => x.innerText.replace(/\s+/g, ' ').trim()));
+  const plan = await p2.$$eval('#coachPlan .ctask', e => e.map(x => x.textContent.replace(/\s+/g, ' ').trim()));
   const banner2 = await p2.isVisible('#sumBanner');
   await p2.locator('#coachCard').screenshot({ path: SP + '/b2_coach_goal.png' });
   console.log(JSON.stringify({ banner, rv, goals, set, prevTitle, ovVisible, plan, banner2, errs }, null, 1)); await b.close(); })();

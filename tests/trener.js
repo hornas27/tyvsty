@@ -72,7 +72,7 @@ const { chromium } = require('playwright'); const SP = process.env.OUT;
   await p.click('#tcCopy'); await p.waitForTimeout(300);
   const copy = await p.textContent('#tcCopyMsg');
   // Nastavení: cílový čas
-  await p.click('#tabs [data-view="settings"]'); await p.waitForTimeout(300);
+  await p.click('#openSet'); await p.waitForTimeout(300);
   const hmGoal = await p.inputValue('#s-hmgoal');
   const out = { tabs, card, vdot: st.beh && st.beh.forma_vdot, hm: st.beh && st.beh.odhad_pulmaraton, tempa: st.beh && st.beh.tempa, aer: st.aerobni_forma, eh: st.lehce_vs_tvrde_28_dni, sila: (st.sila || []).slice(0, 3), telo: st.telo, chat1, pend, mem, log, safety, week, thread, maxSaved, after, olderBtn, sum, copy, hmGoal, errs };
   console.log(JSON.stringify(out, null, 1));

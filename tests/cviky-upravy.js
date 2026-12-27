@@ -46,7 +46,7 @@ const { chromium } = require('playwright'); const SP = process.env.OUT;
   await p.click('nav.tabs button[data-view="overview"]'); await p.waitForTimeout(400);
   const overviewHasNew = await p.evaluate(() => document.getElementById('v-overview').textContent.includes('Face pull'));
   // 5) profil běžce v Nastavení
-  await p.click('nav.tabs button[data-view="settings"]'); await p.waitForTimeout(300); await p.evaluate(() => document.querySelectorAll('#v-settings details.setsec').forEach(d => { d.open = true; }));
+  await p.click('#openSet'); await p.waitForTimeout(300); await p.evaluate(() => document.querySelectorAll('#v-settings details.setsec').forEach(d => { d.open = true; }));
   await p.fill('#rpText', 'Testovací profil: lehký běh 6:00/km.'); await p.click('#rpSave'); await p.waitForTimeout(300);
   const rpInfo = await p.textContent('#rpInfo');
   await p.locator('#rpCard').screenshot({ path: SP + '/c4_profile.png' });

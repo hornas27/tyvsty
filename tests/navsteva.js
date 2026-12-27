@@ -18,13 +18,13 @@ const { chromium } = require('playwright'); const SP = process.env.OUT;
   const vis = id => p.evaluate(x => { const e = document.getElementById(x); return !!e && e.offsetParent !== null; }, id);
   const foodBefore = await kAvg();
   // 1) zpětně za včerejšek
-  await p.click('#prevDay'); await p.waitForTimeout(300); await p.click('#visitStart'); await p.waitForTimeout(300);
+  await p.click('#prevDay'); await p.waitForTimeout(300); await p.click('#modePill'); await p.click('#visitStart'); await p.waitForTimeout(300);
   let ps = await S(); ok(ps.length === 1 && ps[0].type === 'visit' && ps[0].from === '2026-11-14' && ps[0].to === '2026-11-14', 'včerejšek');
   // 2) +1 den = i dnešek
   await p.click('#visitMore'); await p.waitForTimeout(300); ps = await S(); ok(ps[0].to === '2026-11-15', '+1 den');
   await p.click('#nextDay'); await p.waitForTimeout(300);
   const foodAfter = await kAvg(); ok(foodBefore !== foodAfter, 'průměr jídla bez návštěvy');
-  const today = await p.evaluate(() => ({ banner: document.getElementById('pauseBanner').innerText, coach: document.getElementById('coachPlan').innerText, ring: document.getElementById('climbCard').innerText.slice(0, 160) }));
+  const today = await p.evaluate(() => ({ banner: document.getElementById('pauseBanner').innerText, coach: document.getElementById('coachPlan').textContent, ring: document.getElementById('climbCard').innerText.slice(0, 160) }));
   ok(await vis('trainBox'), 'trénink je vidět'); ok(await vis('exList'), 'cviky jsou vidět'); ok(!(await vis('visitStart')), 'start schovaný'); ok(await vis('visitBox'), 'jídlo odhadem');
   ok(/Dlouhý běh/.test(today.coach), 'dlouhý běh v plánu');
   await p.click('[data-vf="normal"]'); await p.waitForTimeout(300); ok((await D('2026-11-15')).visitFood === 'normal', 'visitFood');
@@ -35,10 +35,10 @@ const { chromium } = require('playwright'); const SP = process.env.OUT;
   await p.click('#openReview'); await p.waitForTimeout(400); const review = await p.evaluate(() => document.getElementById('rvRows').innerText); ok(/návštěva 2/.test(review), 'řádek v týdenní kontrole');
   // 4) ukončit dnes → zůstane včerejšek; pak zrušit včerejšek
   await p.click('nav.tabs button[data-view="today"]'); await p.waitForTimeout(300); await p.click('#pauseEnd'); await p.waitForTimeout(300);
-  ps = await S(); ok(ps.length === 1 && ps[0].to === '2026-11-14', 'ukončení'); const watch = await p.evaluate(() => document.getElementById('coachWatch').innerText + ' | ' + document.getElementById('coachPlan').innerText.slice(0, 200)); ok(!/včera chybělo|Nikdy 2×/.test(watch), 'po návštěvě nevyčítá');
+  ps = await S(); ok(ps.length === 1 && ps[0].to === '2026-11-14', 'ukončení'); const watch = await p.evaluate(() => document.getElementById('coachWatch').innerText + ' | ' + document.getElementById('coachPlan').textContent.slice(0, 200)); ok(!/včera chybělo|Nikdy 2×/.test(watch), 'po návštěvě nevyčítá');
   await p.click('#prevDay'); await p.waitForTimeout(300); await p.click('#pauseEnd'); await p.waitForTimeout(300); ok((await S()).length === 0, 'zrušení');
   // 5) Nastavení: bez „Do“ = 1 den
-  await p.click('nav.tabs button[data-view="settings"]'); await p.waitForTimeout(300); await p.evaluate(() => document.querySelectorAll('details.setsec').forEach(d => { d.open = true; }));
+  await p.click('#openSet'); await p.waitForTimeout(300); await p.evaluate(() => document.querySelectorAll('details.setsec').forEach(d => { d.open = true; }));
   await p.click('#psType [data-t="visit"]'); await p.fill('#psFrom', '2026-11-20'); await p.click('#psSave'); await p.waitForTimeout(300); ps = await S(); ok(ps.length === 1 && ps[0].to === '2026-11-20', 'Nastavení');
   await p.locator('#pauseCard').screenshot({ path: SP + '/nv_nastaveni.png' });
   console.log(JSON.stringify({ foodBefore, foodAfter, today, streak, review: review.slice(0, 300), watch, errs }, null, 1)); await b.close(); })();

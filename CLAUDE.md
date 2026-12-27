@@ -97,7 +97,7 @@ Osobní PWA tracker Marka (váha, kcal, bílkoviny, spánek, energie, trénink a
 - `index.html` načítá `config.js?v=N`, `app.js?v=N`, `ai.js?v=N`, ikony `?v=N`. Při změně souboru **zvyš jeho `?v=`** (jinak telefon drží starý JS s novým HTML).
 - `sw.js`: `CACHE = "tvt-vN"` – **zvyš při každém nasazení**. Same-origin network-first, `ignoreSearch` fallback; `LIBS` (`tvt-libs-1`, gstatic firebase) cache-first a zůstává napříč verzemi.
 - `manifest.json` se v `index.html` odkazuje **bez** `?v=` (jinak se rozbije aktualizace WebAPK ikony).
-- Aktuálně: app.js v66, znalosti.js v2, config v20, ai v32, `CACHE = "tvt-v70"`.
+- Aktuálně: app.js v67, znalosti.js v2, config v20, ai v32, `CACHE = "tvt-v71"`.
 
 ## Nasazení
 1. Změny + testy (níže) + lint.
@@ -115,7 +115,7 @@ node run.js poznamky     # jen vybrané
 VERBOSE=1 node run.js    # vypíše i JSON výstupy
 npm run lint             # eslint 8 (0 chyb; 2 staré warningy jsou ok)
 ```
-Scénáře: core, navyky-export, ukladani-flush, pretizeni-mapa-rekordy, fatal-vs-demo, poznamky, ukoly-pripominky, google-kalendar, prohozeni-treninku, vaha-cviky, cviky-presun, kouc, bilance, cviky-upravy, bezecky-trener, beh-hlidac, ranni-beh, pauza, zjednoduseni, priprava, disciplina, jidlo-ai, vzhled, kalendar, kruh, cile, budik, trener, system, zavod, navsteva, plus, cas-cile, mozek, ukladani-ucet (falešný Firestore), uceni. Jsou to smoke testy (JSON výstup + kontrola chyb stránky), ne přesné asserty – po změně se podívej i na výstup a screenshoty v `tests/out/`.
+Scénáře: core, navyky-export, ukladani-flush, pretizeni-mapa-rekordy, fatal-vs-demo, poznamky, ukoly-pripominky, google-kalendar, prohozeni-treninku, vaha-cviky, cviky-presun, kouc, bilance, cviky-upravy, bezecky-trener, beh-hlidac, ranni-beh, pauza, zjednoduseni, priprava, disciplina, jidlo-ai, vzhled, kalendar, kruh, cile, budik, trener, system, zavod, navsteva, plus, cas-cile, mozek, ukladani-ucet (falešný Firestore), uceni, kalorie-cil. Jsou to smoke testy (JSON výstup + kontrola chyb stránky), ne přesné asserty – po změně se podívej i na výstup a screenshoty v `tests/out/`.
 Nejdřív vytvoř `.gitignore` s `tests/node_modules/` a `tests/out/`, ať se to necommitne.
 
 ## Design (tmavé karty a kruhy, výchozí tmavý)

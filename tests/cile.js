@@ -7,7 +7,7 @@ const { chromium } = require('playwright'); const SP = process.env.OUT;
   await p.evaluate(() => {
     const days = {}, add = (k, o) => { days[k] = { date: k, ...days[k], ...o }; };
     // 3 týdny vážení: 85,8 → 86,5 (pomalu, ~0,3 kg/týden); bench (Ne = hořejšek?) zapisujeme do historie
-    for (let i = 20; i >= 0; i--) { const dt = new Date('2026-11-15T12:00:00'); dt.setDate(dt.getDate() - i); const k = dt.toISOString().slice(0, 10); add(k, { weight: Math.round((86.5 - i * 0.035) * 10) / 10, kcal: 3800 }); }
+    for (let i = 20; i >= 0; i--) { const dt = new Date('2026-11-15T12:00:00'); dt.setDate(dt.getDate() - i); const k = dt.toISOString().slice(0, 10); add(k, { weight: Math.round((86.5 - i * 0.035) * 10) / 10, kcal: 4000 }); }
     add('2026-11-04', { lifts: { bench: { w: 80, r: 7 } } }); add('2026-11-11', { lifts: { bench: { w: 82.5, r: 6 } } });
     localStorage.setItem('tvt-days', JSON.stringify(days));
   });

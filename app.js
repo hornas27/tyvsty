@@ -695,12 +695,15 @@
     return { tgt, now, start, exp, done, pct, st, left, behind, expPct: el / total, need: now != null && run > 0 ? (tgt - now) / (run / 7) : null };
   }
   // kolik kcal na tempo cíle váhy: 1 kg/týden ≈ 1100 kcal denně navíc
+  // kolik kcal opravdu obvykle jí (medián 14 dokončených dní, dnešek a návštěvy ne)
+  function usualKcal(k) { const a = []; for (let i = 1; i <= 14; i++) { const v = foodDay(addDays(k, -i)).kcal; if (v > 0) a.push(v); } a.sort((x, y) => x - y); return a.length >= 5 ? Math.round((a[(a.length - 1) >> 1] + a[a.length >> 1]) / 2 / 10) * 10 : null; }
   function goalKcal(g, k, gi) {
     if (g.type !== "weight" || gi.done || gi.need == null) return null;
     const s = state.settings, r = rateAt(k);
     if (s.kcalChangedAt && s.kcalChangedAt > addDays(k, -7)) return { wait: s.kcalChangedAt };
     if (r == null) return { noRate: true };
     const d = Math.round(Math.max(-500, Math.min(1000, (gi.need - r) * 1100)) / 50) * 50;
+    const u = usualKcal(k); if (u != null && s.kcalTarget - u > 150 && d > -100) return { eats: u, slow: d > 100, r }; // cíl kcal nejí: nezvedat ho, dokud ho nedojídá
     return Math.abs(d) < 100 ? { fine: true, r } : { delta: d, to: s.kcalTarget + d, r };
   }
   const GST = { ok: ["good", "Podle plánu"], behind: ["warn", "Pozadu"], done: ["good", "Splněno"], miss: ["bad", "Nestihl jsi"], none: ["none", "Chybí data"], open: ["none", "Čeká"] };
@@ -730,6 +733,7 @@
       if (open && gi.need != null) { const r = rateAt(k); lines.push("Potřebuješ " + sg(gi.need) + " kg týdně" + (r != null ? ", teď jedeš " + sg(r) + "." : ".")); }
       const kc = open ? goalKcal(g, k, gi) : null;
       if (kc && kc.delta) lines.push(`<span class="gkc">Na tempo jez ~${nf0.format(kc.to)} kcal denně (${kc.delta > 0 ? "+" : "−"}${nf0.format(Math.abs(kc.delta))}).</span> <button type="button" class="btn sm" data-gkcal="${kc.to}">Nastavit</button>`);
+      else if (kc && kc.eats) lines.push(kc.slow ? "Cíl kalorií nezvedej, nejdřív ho dojídej: obvykle jíš ~" + nf0.format(kc.eats) + " z " + nf0.format(state.settings.kcalTarget) + " kcal." : "Přibíráš, jak máš, i když obvykle jíš ~" + nf0.format(kc.eats) + " kcal. Drž to a cíl nezvedej.");
       else if (kc && kc.wait) lines.push("Kalorie jsi upravil " + fmtDay(kc.wait) + " Dej tomu týden, pak přepočítám.");
       else if (kc && kc.noRate) lines.push("Kolik jíst ti řeknu po 2 týdnech vážení.");
       else if (kc && kc.fine && full) lines.push("Kalorie sedí, drž " + nf0.format(state.settings.kcalTarget) + " kcal.");
@@ -1203,7 +1207,7 @@
     const weeks = [7, 6, 5, 4, 3, 2, 1, 0].map(i => { const m = addDays(mon, -7 * i), w = runWeekKm(m, k); return { m, km: w.km, n: w.n }; });
     const longest = runsBetween(addDays(k, -13), k).reduce((a, x) => Math.max(a, x.l.km || 0), 0);
     const ks7 = [0, 1, 2, 3, 4, 5, 6].map(i => addDays(k, -i)), dd = ks7.map(x => state.days[x] || {});
-    const sl = dd.map(d => sleepHours(d.bed, d.wake)).filter(v => v != null), fd = ks7.map(foodDay), kc = fd.filter(d => d.kcal != null), pr = fd.filter(d => d.protein != null);
+    const sl = dd.map(d => sleepHours(d.bed, d.wake)).filter(v => v != null), fd = ks7.map(x => foodDay(addDays(x, -1))), kc = fd.filter(d => d.kcal != null), pr = fd.filter(d => d.protein != null);
     return { k, fit, aer, eh, str, weeks, longest, phase: racePhase(k), ready: readiness(k),
       body: { w: avg7(k) ?? lastWeight(), rate: rateAt(k), kcal: kc.length ? Math.round(avg(kc.map(d => d.kcal))) : null, kcalT: s.kcalTarget, prot: pr.length ? Math.round(avg(pr.map(d => d.protein))) : null, protT: proteinTarget() },
       sleep: { h: sl.length ? avg(sl) : null, n: sl.length, ok: ks7.filter(x => sleepSt(x) === "done").length, target: s.sleepTarget || 7 },
@@ -1229,7 +1233,7 @@
       pripravenost_dnes: A.ready ? A.ready.score + "/100 – " + A.ready.why : null,
       disciplina: { tento_tyden: A.disc ? A.disc.score : null, minuly_tyden: A.discPrev ? A.discPrev.score : null, dny_v_rade_80_plus: A.streak.cur },
       faze_pripravy: A.phase ? { faze: A.phase.name, do_zavodu_dni: A.phase.days, cil_faze: A.phase.goal, gym: A.phase.gym, kvalitnich_behu_tydne_max: A.phase.q ?? 1 } : null,
-      cile: A.goals.map(({ g, gi }) => ({ cil: goalName(g), do: g.to, stav: GST[gi.st][1], potreba_za_tyden: gi.need != null ? r1(gi.need) : null })),
+      cile: A.goals.map(({ g, gi }) => ({ cil: goalName(g), do: g.to, stav: GST[gi.st][1], potreba_za_tyden: gi.need != null && !(isRun(g) && gi.now <= gi.tgt) ? (isRun(g) ? "zrychlit o " + Math.round(-gi.need) + " s" : r1(gi.need)) : null })),
       tri_veci_tento_tyden: wgList(mondayOf(k)).map(g => { const w = wgState(g, mondayOf(k)); return goalText(g) + (w.txt ? " (" + w.txt + ")" : w.done ? " (hotovo)" : ""); }),
       pauza: A.pause ? PAUSE_NAME[A.pause.type] + " od " + A.pause.from : null,
       upozorneni_planu_tydne: ck.slice(0, 5),
@@ -2785,7 +2789,7 @@
     const r = rateAt(k), sg = v => (v >= 0 ? "+" : "−") + nf1.format(Math.abs(v)) + " kg";
     const gw = goalWeight(k);
     goalLive(k).forEach(g => { const gi = goalInfo(g, k); if (gi.st !== "behind" || k > g.to) return; const kc = goalKcal(g, k, gi);
-      probs.unshift({ id: "tgoal-" + g.id + "-" + mondayOf(k), lvl: gi.behind > (g.type === "weight" ? 1 : gi.tgt * 0.05) ? "bad" : "warn", t: "Cíl " + goalName(g) + ": pozadu", s: g.type === "weight" ? (kc && kc.delta ? "Jez ~" + nf0.format(kc.to) + " kcal denně, jinak to do " + fmtDay(g.to) + " nedáš." : "Do " + fmtDay(g.to) + " potřebuješ " + nf1.format(gi.need) + " kg týdně. Každý den plné kalorie.") : "Do " + fmtDay(g.to) + " zbývá " + gi.left + " " + dni(gi.left) + ". " + (g.type === "custom" ? "Potřebuješ +" + fmtKg(Math.round(gi.need * 10) / 10) + (g.unit ? " " + g.unit : "") + " týdně." : isRun(g) ? "Nevynechávej běhy." : "Každý trénink aspoň +1 opakování.") }); });
+      probs.unshift({ id: "tgoal-" + g.id + "-" + mondayOf(k), lvl: gi.behind > (g.type === "weight" ? 1 : gi.tgt * 0.05) ? "bad" : "warn", t: "Cíl " + goalName(g) + ": pozadu", s: g.type === "weight" ? (kc && kc.delta ? "Jez ~" + nf0.format(kc.to) + " kcal denně, jinak to do " + fmtDay(g.to) + " nedáš." : kc && kc.eats ? "Obvykle jíš ~" + nf0.format(kc.eats) + " z " + nf0.format(s.kcalTarget) + " kcal. Dojídej svůj cíl." : "Do " + fmtDay(g.to) + " potřebuješ " + nf1.format(gi.need) + " kg týdně. Každý den plné kalorie.") : "Do " + fmtDay(g.to) + " zbývá " + gi.left + " " + dni(gi.left) + ". " + (g.type === "custom" ? "Potřebuješ +" + fmtKg(Math.round(gi.need * 10) / 10) + (g.unit ? " " + g.unit : "") + " týdně." : isRun(g) ? "Nevynechávej běhy." : "Každý trénink aspoň +1 opakování.") }); });
     if (gw) { /* tempo hlídá cíl s termínem */ }
     else if (r != null && r < 0.25) probs.push({ id: "rate-slow", lvl: "warn", t: "Nabíráš pomalu: " + sg(r) + " za týden", s: "Přidej zhruba 200 kcal denně." });
     else if (r != null && r > 0.5) probs.push({ id: "rate-fast", lvl: "warn", t: "Nabíráš moc rychle: " + sg(r) + " za týden", s: "Uber zhruba 200 kcal, ať nenabíráš tuk." });

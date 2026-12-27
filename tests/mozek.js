@@ -41,7 +41,7 @@ const errs = [], out = {}; const ok = (c, t, x) => { if (!c) errs.push('NESEDÍ:
   const r2 = await p.raw(); out.beh = r2.beh; ok(/starší výkon/.test(r2.beh.zdroj) && /Tep do 146/.test(r2.pristich_7_dni.find(x => x.den === 'Čt').plan_behu), 'forma a tep z minulosti', r2.beh); ok(!/NaN|undefined/.test(await p.innerText('#v-coach')), 'text'); await p.screenshot({ path: SP + '/mz_trener.png', fullPage: true });
   ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'nepřetéká');
 
-  // 7) po dvou týdnech: splněno → 25 km a první rychlejší běh, vynechaný týden → stupeň se opakuje
+  // 7) po dvou týdnech: splněno → 25 km pořád lehce, vynechaný týden → stupeň se opakuje
   for (const done of [true, false]) { const dd = JSON.parse(JSON.stringify(days)); [['2026-12-28', 6], ['2026-12-31', 6], ['2027-01-02', 8], ...(done ? [['2027-01-04', 7], ['2027-01-07', 6], ['2027-01-09', 9]] : [])].forEach(([k, km]) => { dd[k] = { date: k, training: true, run: 'Rozjezd · ' + km + ' km', runLog: { km, sec: km * 370, hr: 145, feel: 2, review: { verdict: 'ok', head: 'x', text: 'x' } } }; });
-    const q = await open('2027-01-11', dd, { ...prep, racePrep: { ...prep.racePrep, v: 2 } }), t = await q.innerText('#runPlanTxt'); out['tyden3_' + done] = t; ok(done ? /^První rychlejší běh/.test(t) : /^Rozjezd · 7 km/.test(t), 'třetí týden ' + done, t); if (done) { const w = await q.innerText('#v-today'); ok(!/km tento týden \(\+/.test(w), 'hlídač se nehádá s plánem'); } }
+    const q = await open('2027-01-11', dd, { ...prep, racePrep: { ...prep.racePrep, v: 2 } }), t = await q.innerText('#runPlanTxt'); out['tyden3_' + done] = t; ok(done ? /^Rozjezd · 8 km/.test(t) : /^Rozjezd · 7 km/.test(t), 'třetí týden ' + done, t); if (done) { const w = await q.innerText('#v-today'); ok(!/km tento týden \(\+/.test(w), 'hlídač se nehádá s plánem'); } }
   console.log(JSON.stringify({ out, errs }, null, 1)); await b.close(); if (errs.length) process.exit(1); })();

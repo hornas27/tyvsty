@@ -27,7 +27,7 @@ Osobní PWA tracker Marka (váha, kcal, bílkoviny, spánek, energie, trénink a
 - **Trenér s mozkem a váha s přepínačem (v64, má přednost před staršími popisy níže):**
   - **Znalosti** `znalosti.js` = `window.COACH_KNOW` (29 zdrojů: Nick Bare, Viada, Magness, Bakken, Seiler, Crawley, Roche, Češi Škorpil, Homoláč, Vebr, Vaš, Levý, Vašík, Peřinka, Zátopek…, studie BJSM; vlastní zápisky, žádné citace, jen co je opravdu přečtené). Jdou s každou otázkou do AI (`coachParts` v ai.js) a ukazují se v Trenérovi „Z čeho trenér čerpá“ (`#tcKnowCard`). Nový zdroj = přidat položku sem, zvýšit `?v=` a počet v testu `mozek`. Pořadí při rozporu zdrojů je v `COACH`.
   - **Historie běžce:** `RUN_PROFILE_PROMPT` (13 bodů) → odpověď Gemini do Nastavení → Běžecký trenér (`settings.runProfile`, max 60 000 znaků) → `TVT_AI.profileFacts` vytáhne čísla → Marek potvrdí → `settings.runFacts` {age, hrMax, hrRest, easyHr, easyPace, records[{km, sec, date}], longest, bestWeekKm, usualWeekKm, injuries, works, avoid}. `factRuns` = rekordy do 200 dní s −4 % jako odhad formy, dokud není test na plno (`src: "drive"`); `easyHrTop` = strop tepu na lehký běh.
-  - **Plán** `racePlan`: po pauze `RAMP` 1 / 1,1 / 1,25 / 1 × `startKm()` (`settings.runStart`, výchozí 20; výběr `#tcStart`) = 20, 22, 25, 20 km, první 2 týdny lehce, 4. týden kontrolní běh. Stupeň se posune jen po splněném týdnu (≥ 70 %), 2 prázdné týdny = od začátku. Pak +7 % až ~35 km, lehčí týden po 3 (a 4 týdny před závodem), dlouhý běh max `longCap` (+10 %, aspoň 1 km proti nejdelšímu za 4 týdny), strop 17 km. `racePrep.v = 2`, `refreshPrep` přepočítá základ od tohoto týdne.
+  - **Plán** `racePlan`: po pauze `RAMP` 1 / 1,1 / 1,25 / 1 × `startKm()` (`settings.runStart`, výchozí 20; výběr `#tcStart`) = 20, 22, 25, 20 km, první 3 týdny lehce, 4. týden první rychlejší běh 4× 3 min; běh naplno (kontrolní 5 km) po rozjezdu až v lehčím týdnu, nejpozději 4 týdny před závodem (`fresh`). Stupeň se posune jen po splněném týdnu (≥ 70 %), 2 prázdné týdny = od začátku. Pak +7 % až ~35 km, lehčí týden po 3 (a 4 týdny před závodem), dlouhý běh max `longCap` (+10 %, aspoň 1 km proti nejdelšímu za 4 týdny), strop 17 km. `racePrep.v = 2`, `refreshPrep` přepočítá základ od tohoto týdne.
   - **Rozbor sám:** `autoReview` 20 s po posledním zápisu (km + čas + pocit/poznámka), `reviewOnOpen` po otevření appky. Když AI další běh jen ubere, uloží ho sama („Vrátit původní“), přidání km je vždy jen návrh.
   - **Dnes nestíhám** `#busyBox`: 20 minut / přesunout / vynechat, `day.runCut` + `day.runSkip`, jde vrátit.
   - Kouč navíc: `runjump-` (běh o víc než 10 % delší než za 30 dní), `fuel-` (víc km a váha neroste → kolik kcal přidat). Hlídač objemu se neozývá, když km sedí s plánem.
@@ -92,7 +92,7 @@ Osobní PWA tracker Marka (váha, kcal, bílkoviny, spánek, energie, trénink a
 - `index.html` načítá `config.js?v=N`, `app.js?v=N`, `ai.js?v=N`, ikony `?v=N`. Při změně souboru **zvyš jeho `?v=`** (jinak telefon drží starý JS s novým HTML).
 - `sw.js`: `CACHE = "tvt-vN"` – **zvyš při každém nasazení**. Same-origin network-first, `ignoreSearch` fallback; `LIBS` (`tvt-libs-1`, gstatic firebase) cache-first a zůstává napříč verzemi.
 - `manifest.json` se v `index.html` odkazuje **bez** `?v=` (jinak se rozbije aktualizace WebAPK ikony).
-- Aktuálně: app.js v64, znalosti.js v2, config v20, ai v30, `CACHE = "tvt-v68"`.
+- Aktuálně: app.js v65, znalosti.js v2, config v20, ai v31, `CACHE = "tvt-v69"`.
 
 ## Nasazení
 1. Změny + testy (níže) + lint.

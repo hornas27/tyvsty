@@ -1886,7 +1886,7 @@
     const l3 = hist.slice(-3), top = Math.min(Math.max(...l3), best2(l3) * 1.2);
     return { km: Math.min(Math.max(top * 1.07, top + 2), Math.max(35, Math.min(40, ref))) };
   }
-  // rozjezd po pauze: 20 → 22 → 25 → 20 km (při začátku 20 km týdně), první dva týdny jen lehce
+  // rozjezd po pauze: 20 → 22 → 25 → 20 km (při začátku 20 km týdně), první tři týdny jen lehce, čtvrtý první rychlejší běh
   const RAMP = [1, 1.1, 1.25, 1], START_KM = 20;
   const startKm = () => Math.max(12, Math.min(30, state.settings.runStart || START_KM));
   // nejdelší běh smí růst jen o ~10 % (aspoň 1 km) proti nejdelšímu za posledních 30 dní (studie 5 205 běžců)
@@ -1898,8 +1898,8 @@
     const race = state.settings.hmDate, tk = todayKey(); if (!race || k > race) return null;
     if (mondayOf(k) > mondayOf(tk)) { const all = racePlan(tk); return all && all.filter(w => w.mon >= mondayOf(k)); }
     const mon = mondayOf(k), n0 = weeksTo(mon, race), first = firstDay(), hist = [], out = [], prep = racePrep(), from = prep ? prep.from : prepStart();
-    let ramp = null, h0 = 0, since = 0; // ramp = stupeň rozjezdu, since = týdnů od posledního lehčího
-    const begin = m => { if (!ramp && m >= from && nextWeekKm(hist.slice(h0)).back) { ramp = { st: 0, miss: 0 }; h0 = hist.length; } };
+    let ramp = null, h0 = 0, since = 0, fresh = false; // fresh = po rozjezdu: běh naplno až v lehčím týdnu; ramp = stupeň rozjezdu, since = týdnů od posledního lehčího
+    const begin = m => { if (!ramp && m >= from && nextWeekKm(hist.slice(h0)).back) { ramp = { st: 0, miss: 0 }; h0 = hist.length; fresh = true; } };
     const close = (m, km) => { // jak týden dopadl: splněný → další stupeň, napůl → zopakovat, 2× prázdný → od začátku
       const top = Math.max(0, ...hist.slice(h0).slice(-3)); hist.push(km);
       if (m >= from) since = km < top * 0.85 ? 0 : since + 1;
@@ -1917,7 +1917,7 @@
       if (n === 0) { w.type = "závod"; w.phase = "taper"; km = 7; lg = 0; }
       else if (n === 1) { w.type = "odpočinek"; w.phase = "taper"; km = top * 0.65; lg = Math.min(12, long * 0.65); }
       else if (r) {
-        km = Math.round(startKm() * RAMP[r.st]); w.ramp = r.st; w.phase = r.st < 2 ? "comeback" : "build"; w.type = ["rozjezd", "rozjezd", "přidat", "odlehčení"][r.st];
+        km = Math.round(startKm() * RAMP[r.st]); w.ramp = r.st; w.phase = r.st < 3 ? "comeback" : "build"; w.type = ["rozjezd", "rozjezd", "přidat", "odlehčení"][r.st];
         lg = r.st === 0 ? km * 0.4 : r.st === 3 ? Math.min(long, km * 0.4) : Math.min(longCap(long), km * 0.46);
       } else {
         w.phase = nx.back ? "comeback" : n <= 4 ? "peak" : "build";
@@ -1930,7 +1930,7 @@
         if (km - lg < 8) lg = Math.max(4, km - 8);
         w.long = Math.round(lg * 2) / 2;
         const rest = Math.max(8, km - w.long); w.q = Math.max(4, Math.min(10, Math.round(rest * (r ? 0.5 : 0.52)))); w.easy = Math.max(4, Math.min(10, Math.round(rest - w.q)));
-        const qDay = runKeys(w.mon)[0]; w.test = w.phase !== "comeback" && (!r || r.st === 3) && km >= 18 && n >= 4 && (mon !== mondayOf(tk) || w.mon !== mon || qDay >= tk || !!runOf(qDay)) && (!test || daysBetween(test, w.mon) >= 25); if (w.test) { test = w.mon; w.q = 8; w.easy = Math.max(4, Math.min(w.easy, Math.round(rest - 8))); }
+        const qDay = runKeys(w.mon)[0]; w.test = w.phase !== "comeback" && !r && (!fresh || w.type === "odlehčení" || n === 4) && km >= 18 && n >= 4 && (mon !== mondayOf(tk) || w.mon !== mon || qDay >= tk || !!runOf(qDay)) && (!test || daysBetween(test, w.mon) >= 25); if (w.test) { fresh = false; test = w.mon; w.q = 8; w.easy = Math.max(4, Math.min(w.easy, Math.round(rest - 8))); }
         w.km = Math.round((w.long + w.q + w.easy) * 10) / 10;
       } else { w.long = null; w.q = 4; w.easy = 3; w.km = 7; }
       let real = w.km, lng = w.long || 0;
@@ -2004,13 +2004,13 @@
       const fin = w.phase === "peak" && w.type !== "odlehčení" ? "\nPosledních " + (w.n >= 4 ? 3 : w.n === 3 ? 4 : 5) + " km v závodním tempu " + rp + "." : "";
       return mk("long", "Long run", w.long, talk + fin + hills + (w.long >= 12 ? "\nVem si pití a po 30 až 40 min gel, zkoušej to jako na závod." : ""));
     }
-    if (w.phase === "comeback") return easy(w.q, "Rozjezd", w.ramp === 1 ? "Na konci 4 rovinky po 20 s svižně, mezi nimi volná chůze." : "První dva týdny neřeš čas. Dech už zvládne víc, šlachy a klouby ještě ne.");
+    if (w.phase === "comeback") return easy(w.q, "Rozjezd", w.ramp >= 1 ? "Na konci 4 rovinky po 20 s svižně, mezi nimi volná chůze." : "První tři týdny neřeš čas. Dech už zvládne víc, šlachy a klouby ještě ne.");
     if (w.test) return mk("test", "Kontrolní běh", 8, "2 km rozklus, pak 5 km naplno a 1 km výklus.\nZapiš jen těch 5 km s časem a klepni na „Na plno“. Podle toho spočítám tvoje tempa a odhad na závod.");
     const reps = (len, max) => Math.max(3, Math.min(max, Math.round((w.q - 3) / (len + 0.25))));
     const iv = pc ? fmtPace(pc.I) : "úsilí 8 z 10", th = pc ? fmtPace(pc.T * 1.02) : "úsilí 7 z 10", ends = ["2 km rozklus", "1 km výklus"];
     const q = (name, main, more) => mk("quality", name, w.q, ends[0] + "\n" + main + "\n" + ends[1] + (more ? "\n" + more : ""));
     const ctrl = "Kontrolovaně, nech si rezervu. Zítra jsou nohy.";
-    if (w.ramp === 2) return q("První rychlejší běh", "5× 3 min v " + th + ", mezi tím 2 min klus", ctrl);
+    if (w.ramp === 3) return q("První rychlejší běh", "4× 3 min v " + th + ", mezi tím 2 min klus", ctrl);
     if (w.type === "odlehčení" || w.type === "návrat") return q("Lehké intervaly", "8× 1 min svižně (" + th + "), mezi tím 1 min klus");
     if (w.phase === "taper") return q("Závodní tempo", "3× 1 km v závodním tempu " + rp + ", pauza 2 min klus");
     if (w.phase === "peak") return w.n % 2 ? q("Závodní tempo", Math.max(3, Math.min(5, Math.round((w.q - 3) / 1.8))) + "× 1,6 km v závodním tempu " + rp + ", pauza 2 min klus", "Pauzy můžeš ke konci zkracovat.") : q("Závodní tempo", "3× 10 min v závodním tempu " + rp + ", pauza 2 min klus");

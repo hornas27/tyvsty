@@ -42,8 +42,8 @@ const { chromium } = require('playwright'); const SP = process.env.OUT;
   await p.screenshot({ path: SP + '/sy2_review.png', fullPage: true });
   // mise půlmaraton přes Nastavení
   await p.click('#openSet'); await p.waitForTimeout(300); await p.evaluate(() => { document.getElementById('goalSet').open = true; }); await p.waitForTimeout(150);
-  await p.click('#gsType [data-t="hm"]'); await p.waitForTimeout(150);
-  await p.fill('#gsTarget', '1:45:00'); await p.fill('#gsTo', '2027-05-01'); await p.click('#gsSave'); await p.waitForTimeout(400);
+  await p.click('[data-gsed="gh"]'); await p.waitForTimeout(150);
+  await p.fill('#gsTarget', '1.45.00'); await p.fill('#gsTo', '2027-05-01'); await p.click('#gsSave'); await p.waitForTimeout(400);
   const newHm = await p.evaluate(() => JSON.parse(localStorage.getItem('tvt-settings')).goals.find(g => g.type === 'hm' && g.target === 6300));
   const gone = await p.evaluate(() => !['rvAreas', 'rvDuel', 'rpeBox', 'loadCard'].some(x => document.getElementById(x)) && !/[Ss]ouboj|[Ll]evel|\b[Mm]is[eií]\b/.test(document.body.textContent.replace(/.{0,3}undefined/g, '')));
   await p.click('#tabs [data-view="coach"]'); await p.waitForTimeout(300);
@@ -52,6 +52,6 @@ const { chromium } = require('playwright'); const SP = process.env.OUT;
   console.log(JSON.stringify(out, null, 1));
   const ok = !today.hidden && /Cíle/i.test(today.card) && /Tento týden/i.test(today.card) && wkDone === true && /3 věci tohoto týdne/.test(rv1.had)
     && gone && g3.list.length === 3 && /Máš 3 věci/.test(g3.txt) && g2 === 2 && /Hlavní věc/.test(coachWk) && newHm && newHm.start > 0
-    && st.cile.length === 4 && !('souboj_mesice' in st) && !('zatez' in st) && st.tri_veci_tento_tyden.length === 2 && !errs.length;
+    && st.cile.length === 3 && !('souboj_mesice' in st) && !('zatez' in st) && st.tri_veci_tento_tyden.length === 2 && !errs.length;
   console.log(ok ? 'PASS' : 'FAIL'); await b.close(); process.exit(ok ? 0 : 1);
 })();

@@ -16,17 +16,17 @@ const { chromium } = require('playwright'); const SP = process.env.OUT;
   // Nastavení → Cíle s termínem
   await p.click('#openSet'); await p.waitForTimeout(300);
   await p.evaluate(() => { document.getElementById('goalSet').open = true; });
-  await p.fill('#gsTarget', '90'); await p.fill('#gsTo', '2026-12-31'); await p.click('#gsSave'); await p.waitForTimeout(500);
-  await p.click('#gsType [data-t="lift"]'); await p.selectOption('#gsEx', 'bench'); await p.fill('#gsTarget', '90'); await p.fill('#gsReps', '6'); await p.fill('#gsTo', '2027-01-31'); await p.click('#gsSave'); await p.waitForTimeout(500);
+  await p.click('[data-gsadd="weight"]'); await p.fill('#gsTarget', '90'); await p.fill('#gsTo', '2026-12-31'); await p.click('#gsSave'); await p.waitForTimeout(500);
+  await p.click('[data-gsadd="lift"]'); await p.selectOption('#gsEx', 'bench'); await p.fill('#gsTarget', '90'); await p.fill('#gsReps', '6'); await p.fill('#gsTo', '2027-01-31'); await p.click('#gsSave'); await p.waitForTimeout(500);
   const list = await p.$$eval('#gsList li span', x => x.map(e => e.textContent));
-  ok('seznam', list.length === 2 && list.some(t => /Váha 90 kg · do 31\. 12\./.test(t)) && list.some(t => /Bench.*90 kg × 6/i.test(t)), list);
+  ok('seznam', list.length === 2 && list.some(t => /Váha 90 kg.*do 31\. 12\./.test(t)) && list.some(t => /Bench.*90 kg × 6/i.test(t)), list);
   await p.locator('#goalSet').screenshot({ path: SP + '/g1_nastaveni.png' });
   const goals = await p.evaluate(() => JSON.parse(localStorage['tvt-settings']).goals);
   ok('start váhy', goals[0].start > 86 && goals[0].start < 86.6, goals);
   // Dnes
   await p.click('nav.tabs button[data-view="today"]'); await p.waitForTimeout(500);
   const today = await p.evaluate(() => ({ hidden: document.getElementById('goalCard').hidden, txt: document.getElementById('goalToday').innerText, hero: document.getElementById('heroGoal').innerText.replace(/\n/g, ' '), watch: document.getElementById('coachWatch').innerText }));
-  ok('karta Dnes', !today.hidden && /Váha 90 kg/.test(today.txt) && /Potřebuješ \+0,5 kg týdně/.test(today.txt) && /Pozadu/.test(today.txt) === false, today.txt);
+  ok('karta Dnes', !today.hidden && /Váha[\s\S]*Cíl\s*90 kg/.test(today.txt) && /Potřebuješ \+0,5 kg týdně/.test(today.txt) && /Pozadu/.test(today.txt) === false, today.txt);
   ok('kcal návrh', /Na tempo jez ~/.test(today.txt), today.txt);
   ok('hero', /90 kg do 31\. 12\./.test(today.hero), today.hero);
   ok('kouč bez starého tempa', !/Nabíráš pomalu/.test(today.watch), today.watch);
@@ -40,7 +40,7 @@ const { chromium } = require('playwright'); const SP = process.env.OUT;
   // Přehled
   await p.click('nav.tabs button[data-view="overview"]'); await p.waitForTimeout(500);
   const ov = await p.evaluate(() => ({ list: document.getElementById('goalOvList').innerText, rate: document.getElementById('rateStatus').innerText, ks: document.getElementById('kcalSuggest').hidden }));
-  ok('Přehled', /Váha 90 kg/.test(ov.list) && /Bench/i.test(ov.list) && /Na cíl potřebuješ \+0,5 kg\/týden/.test(ov.rate) && ov.ks, ov);
+  ok('Přehled', /Cíl\s*90 kg/.test(ov.list) && /Bench/i.test(ov.list) && /Na cíl potřebuješ \+0,5 kg\/týden/.test(ov.rate) && ov.ks, ov);
   await p.locator('#goalOv').screenshot({ path: SP + '/g3_prehled.png' });
   // úprava: termín 28. 2. → menší tempo; smazání cviku
   await p.click('#goalOvSet'); await p.waitForTimeout(400);
@@ -57,19 +57,19 @@ const { chromium } = require('playwright'); const SP = process.env.OUT;
   ok('pozadu', /Pozadu/.test(late.txt) && /Cíl Váha 90 kg: pozadu/.test(late.watch), late);
   // vlastní cíle: s číslem (počítadlo) a splněno/nesplněno; vše nahoře v hlavičce
   await p.click('#openSet'); await p.waitForTimeout(300); await p.evaluate(() => { document.getElementById('goalSet').open = true; });
-  await p.click('#gsType [data-t="custom"]'); await p.fill('#gsName', 'Kliky'); await p.fill('#gsTarget', '1000'); await p.fill('#gsUnit', 'ks'); await p.fill('#gsStart', '200'); await p.fill('#gsTo', '2026-12-31'); await p.click('#gsSave'); await p.waitForTimeout(400);
-  await p.click('#gsType [data-t="custom"]'); await p.fill('#gsName', 'Otužování'); await p.fill('#gsTo', '2026-12-31'); await p.click('#gsSave'); await p.waitForTimeout(400);
+  await p.click('[data-gsadd="custom"]'); await p.fill('#gsName', 'Kliky'); await p.fill('#gsTarget', '1000'); await p.fill('#gsUnit', 'ks'); await p.fill('#gsStart', '200'); await p.fill('#gsTo', '2026-12-31'); await p.click('#gsSave'); await p.waitForTimeout(400);
+  await p.click('[data-gsadd="custom"]'); await p.fill('#gsName', 'Otužování'); await p.fill('#gsTo', '2026-12-31'); await p.click('#gsSave'); await p.waitForTimeout(400);
   await p.locator('#goalSet').screenshot({ path: SP + '/g4_vlastni.png' });
   await p.click('nav.tabs button[data-view="today"]'); await p.waitForTimeout(500);
   const cu = await p.evaluate(() => ({ txt: document.getElementById('goalToday').innerText, lines: document.getElementById('goalToday').innerText, hero: document.getElementById('heroGoal').hidden }));
-  ok('vlastní na Dnes', /Kliky 1000 ks|Kliky 1.000 ks/.test(cu.txt) && /Teď 200 \/ 1.000 ks/.test(cu.txt) && /Otužování/.test(cu.txt) && /Splněno ✓/.test(cu.txt), cu.txt);
-  ok('hlavička', /Kliky 1.000 ks/.test(cu.lines) && /Zbývá 46 dní/.test(cu.lines) && /Váha 90 kg/.test(cu.lines) && cu.hero, cu.lines);
+  ok('vlastní na Dnes', /Kliky[\s\S]*Teď\s*200\s*Cíl\s*1.000 ks\s*Chybí\s*800/.test(cu.txt) && /Otužování/.test(cu.txt) && /Splněno ✓/.test(cu.txt), cu.txt);
+  ok('hlavička', /ještě 46 dní/.test(cu.lines) && cu.hero, cu.lines);
   const kid = await p.evaluate(() => JSON.parse(localStorage['tvt-settings']).goals.find(g => g.name === 'Kliky').id);
   await p.fill(`#goalToday [data-gcin="${kid}"]`, '450'); await p.click(`#goalToday [data-gcur="${kid}"]`); await p.waitForTimeout(500);
   await p.click('#goalToday .btn[data-gdone]'); await p.waitForTimeout(500);
   const cu2 = await p.evaluate(() => ({ txt: document.getElementById('goalToday').innerText, lines: document.getElementById('goalToday').innerText }));
-  ok('zápis stavu', /Teď 450 \/ 1.000 ks/.test(cu2.txt), cu2);
-  ok('splněno', /Otužování do 31. 12.\s+Splněno/.test(cu2.lines) && /Hotovo/.test(cu2.txt), cu2);
+  ok('zápis stavu', /Teď\s*450/.test(cu2.txt), cu2);
+  ok('splněno', /Otužování\s+Splněno/.test(cu2.lines) && /Hotovo/.test(cu2.txt), cu2);
   await p.locator('.hero, #heroGoal').first().screenshot({ path: SP + '/g5_hlavicka.png' }).catch(() => {});
   await p.screenshot({ path: SP + '/g6_dnes_cela.png' });
   console.log(JSON.stringify({ today, ov, late, cu, cu2, bad, errs }, null, 1)); await b.close(); if (bad.length || errs.length) process.exit(1); })();

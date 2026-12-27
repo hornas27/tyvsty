@@ -34,10 +34,10 @@ const { chromium } = require('playwright'); const SP = process.env.OUT; const RA
     }
     if (day === '2026-12-26') {
       await p.evaluate(() => document.querySelectorAll('details.setsec').forEach(d => { d.open = true; }));
-      r.course = await p.locator('#s-hmcourse').inputValue();
-      await p.fill('#s-hmcourse', 'kopce, les 75 %'); await p.click('#saveSettings'); await p.waitForTimeout(300);
+      await p.click('[data-gsadd="hm"]'); r.course = await p.locator('#gsCourse').inputValue();
+      await p.fill('#gsTarget', '1.45.00'); await p.fill('#gsTo', RACE); await p.fill('#gsCourse', 'kopce, les 75 %'); await p.click('#gsSave'); await p.waitForTimeout(300);
       r.saved = await p.evaluate(() => { const s = JSON.parse(localStorage.getItem('tvt-settings')); return [s.hmCourse, s.hmDate, s.hmGoal]; });
-      await p.locator('#s-hmcourse').screenshot({ path: SP + '/zavod_trat.png' });
+      await p.locator('#goalSet').screenshot({ path: SP + '/zavod_trat.png' });
     }
     out[day] = r; await ctx.close();
   }

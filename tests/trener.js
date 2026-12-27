@@ -74,9 +74,9 @@ const { chromium } = require('playwright'); const SP = process.env.OUT;
   // Nastavení: cílový čas
   await p.click('#tabs [data-view="settings"]'); await p.waitForTimeout(300);
   const hmGoal = await p.inputValue('#s-hmgoal');
-  const out = { tabs, card, vdot: st.beh && st.beh.forma_vdot, hm: st.beh && st.beh.odhad_pulmaraton, tempa: st.beh && st.beh.tempa, zatez: st.zatez, aer: st.aerobni_forma, eh: st.lehce_vs_tvrde_28_dni, sila: (st.sila || []).slice(0, 3), telo: st.telo, chat1, pend, mem, log, safety, week, thread, maxSaved, after, olderBtn, sum, copy, hmGoal, errs };
+  const out = { tabs, card, vdot: st.beh && st.beh.forma_vdot, hm: st.beh && st.beh.odhad_pulmaraton, tempa: st.beh && st.beh.tempa, aer: st.aerobni_forma, eh: st.lehce_vs_tvrde_28_dni, sila: (st.sila || []).slice(0, 3), telo: st.telo, chat1, pend, mem, log, safety, week, thread, maxSaved, after, olderBtn, sum, copy, hmGoal, errs };
   console.log(JSON.stringify(out, null, 1));
-  const ok = tabs.includes('coach') && st.beh && st.beh.forma_vdot > 40 && st.beh.forma_vdot < 48 && /test/.test(st.beh.zdroj) && st.zatez && st.sila.length >= 4
+  const ok = tabs.includes('coach') && st.beh && st.beh.forma_vdot > 40 && st.beh.forma_vdot < 48 && /test/.test(st.beh.zdroj) && !('zatez' in st) && st.sila.length >= 4
     && chat1.length >= 6 && /Historie: [24]/.test(chat1.join('|')) && /lýtko/.test(pend) && /lýtko/.test(mem) && /Dodržel/.test(log) && safety.safe && /hrudi|155/.test(safety.t)
     && /Hlavní věc/.test(week) && /long run/.test(thread) && /k běhu/.test(thread) && maxSaved === true && after.n >= 9 && after.tag && /lýtko/.test(after.mem)
     && olderBtn && sum.summary && sum.sumUpto > 0 && /Zkopírováno|Kopírování/.test(copy) && hmGoal === '1:40:00' && !errs.length;

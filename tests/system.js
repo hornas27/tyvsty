@@ -1,4 +1,4 @@
-// Smoke scénář: system – mise s levely (váha, půlmaraton), oblasti života, souboj měsíce, týdenní kontrola se 3 věcmi, Dnes karta Mise a týden
+// Smoke scénář: system – cíle (váha, půlmaraton, vlastní), týdenní kontrola se 3 věcmi, Dnes karta Cíle a týden; levely, souboj, mise a zátěž už v appce nejsou
 const { chromium } = require('playwright'); const SP = process.env.OUT;
 (async () => { const b = await chromium.launch(); const ctx = await b.newContext({ viewport: { width: 390, height: 844 } }); const p = await ctx.newPage(); await p.clock.install({ time: new Date(process.env.FAKE_NOW) });
   const errs = []; p.on('pageerror', e => errs.push(e.message)); p.on('console', m => { if (m.type() === 'error' && !/TUNNEL|Failed to load/.test(m.text())) errs.push(m.text()); });
@@ -24,13 +24,12 @@ const { chromium } = require('playwright'); const SP = process.env.OUT;
   });
   await p.reload(); await p.waitForTimeout(900);
   const today = await p.evaluate(() => ({ card: document.getElementById('goalCard').innerText, hidden: document.getElementById('goalCard').hidden, hero: document.getElementById('goalLines').innerText, banner: !document.getElementById('sumBanner').hidden }));
-  const lvSaved = await p.evaluate(() => JSON.parse(localStorage.getItem('tvt-settings')).goals.map(g => [g.id, g.lv, g.lvAt || null]));
   await p.click('#goalCard [data-wgdone="1"]'); await p.waitForTimeout(400);
   const wkDone = await p.evaluate(() => JSON.parse(localStorage.getItem('tvt-settings')).weekGoals['2026-11-09'][1].done);
   await p.locator('#goalCard').screenshot({ path: SP + '/sy1_today.png' });
   // týdenní kontrola z banneru
   await p.click('#tabs [data-view="overview"]'); await p.waitForTimeout(300); await p.click('#openReview'); await p.waitForTimeout(500);
-  const rv1 = await p.evaluate(() => ({ had: document.getElementById('rvHad').innerText, duel: document.getElementById('rvDuel').innerText, goal: document.getElementById('rvGoal').innerText }));
+  const rv1 = await p.evaluate(() => ({ had: document.getElementById('rvHad').innerText, goal: document.getElementById('rvGoal').innerText }));
   // 3 věci na další týden
   await p.click('#rvGoal [data-sug="0"]'); await p.waitForTimeout(300);
   await p.fill('#rvText', 'Natočit 2 videa'); await p.click('#rvSave'); await p.waitForTimeout(300);
@@ -38,10 +37,6 @@ const { chromium } = require('playwright'); const SP = process.env.OUT;
   const g3 = await p.evaluate(() => ({ list: JSON.parse(localStorage.getItem('tvt-settings')).weekGoals['2026-11-16'], txt: document.getElementById('rvGoal').innerText }));
   await p.click('#rvGoal [data-wgdel="2"]'); await p.waitForTimeout(300);
   const g2 = await p.evaluate(() => JSON.parse(localStorage.getItem('tvt-settings')).weekGoals['2026-11-16'].length);
-  // souboj: prohodit metriku
-  const before = await p.evaluate(() => [...document.querySelectorAll('#rvDuel .drow span')].map(x => x.textContent));
-  await p.click('#rvDuel [data-dswap]'); await p.waitForTimeout(300);
-  const after = await p.evaluate(() => [...document.querySelectorAll('#rvDuel .drow span')].map(x => x.textContent));
   await p.click('#tcWeekBtn'); await p.waitForTimeout(700);
   const coachWk = await p.textContent('#tcWeekOut');
   await p.screenshot({ path: SP + '/sy2_review.png', fullPage: true });
@@ -50,20 +45,13 @@ const { chromium } = require('playwright'); const SP = process.env.OUT;
   await p.click('#gsType [data-t="hm"]'); await p.waitForTimeout(150);
   await p.fill('#gsTarget', '1:45:00'); await p.fill('#gsTo', '2027-05-01'); await p.click('#gsSave'); await p.waitForTimeout(400);
   const newHm = await p.evaluate(() => JSON.parse(localStorage.getItem('tvt-settings')).goals.find(g => g.type === 'hm' && g.target === 6300));
-  const noAreas = await p.evaluate(() => !document.getElementById('rvAreas') && !document.getElementById('gsArea'));
-  // level up: váha vyskočí → Nový level
-  await p.evaluate(() => { const d = JSON.parse(localStorage.getItem('tvt-days')); ['2026-11-09', '2026-11-10', '2026-11-11', '2026-11-12', '2026-11-13', '2026-11-14', '2026-11-15'].forEach(k => { d[k] = { ...(d[k] || { date: k }), weight: 88.4 }; }); localStorage.setItem('tvt-days', JSON.stringify(d)); });
-  await p.reload(); await p.waitForTimeout(900);
-  const lvUp = await p.evaluate(() => ({ card: document.getElementById('goalCard').innerText, g: JSON.parse(localStorage.getItem('tvt-settings')).goals.find(g => g.id === 'gw') }));
-  await p.locator('#goalCard').screenshot({ path: SP + '/sy3_levelup.png' });
+  const gone = await p.evaluate(() => !['rvAreas', 'rvDuel', 'rpeBox', 'loadCard'].some(x => document.getElementById(x)) && !/[Ss]ouboj|[Ll]evel|\b[Mm]is[eií]\b/.test(document.body.textContent.replace(/.{0,3}undefined/g, '')));
   await p.click('#tabs [data-view="coach"]'); await p.waitForTimeout(300);
   const st = await p.evaluate(() => JSON.parse(document.getElementById('tcRaw').textContent));
-  const out = { today, lvSaved, wkDone, rv1, noAreas, g3, g2, before, after, coachWk, newHm, lvUp: { card: lvUp.card.slice(0, 400), lv: lvUp.g.lv, lvAt: lvUp.g.lvAt }, ai: { mise: st.mise, tri: st.tri_veci_tento_tyden, souboj: st.souboj_mesice }, errs };
+  const out = { today, wkDone, rv1, gone, g3, g2, coachWk, newHm, ai: { cile: st.cile, tri: st.tri_veci_tento_tyden }, errs };
   console.log(JSON.stringify(out, null, 1));
-  const ok = !today.hidden && /Mise/i.test(today.card) && /Level \d\/4/.test(today.card) && /Tento týden/i.test(today.card) && /L\d\/4/.test(today.hero)
-    && lvSaved.every(x => x[1] != null && x[2] === null) && wkDone === true && /Vedeš|Prohráváš|remíza/.test(rv1.duel) && /3 věci tohoto týdne/.test(rv1.had)
-    && noAreas && g3.list.length === 3 && /Máš 3 věci/.test(g3.txt) && g2 === 2 && before.join() !== after.join() && /Hlavní věc/.test(coachWk)
-    && newHm && newHm.start > 0 && lvUp.g.lv >= 2 && lvUp.g.lvAt === '2026-11-15' && /Nový level/.test(lvUp.card)
-    && !('oblasti_zivota' in st) && st.mise.some(m => m.level) && st.tri_veci_tento_tyden.length === 2 && st.souboj_mesice && !errs.length;
+  const ok = !today.hidden && /Cíle/i.test(today.card) && /Tento týden/i.test(today.card) && wkDone === true && /3 věci tohoto týdne/.test(rv1.had)
+    && gone && g3.list.length === 3 && /Máš 3 věci/.test(g3.txt) && g2 === 2 && /Hlavní věc/.test(coachWk) && newHm && newHm.start > 0
+    && st.cile.length === 4 && !('souboj_mesice' in st) && !('zatez' in st) && st.tri_veci_tento_tyden.length === 2 && !errs.length;
   console.log(ok ? 'PASS' : 'FAIL'); await b.close(); process.exit(ok ? 0 : 1);
 })();

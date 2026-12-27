@@ -84,7 +84,7 @@ Osobní PWA tracker Marka (váha, kcal, bílkoviny, spánek, energie, trénink a
 - `index.html` načítá `config.js?v=N`, `app.js?v=N`, `ai.js?v=N`, ikony `?v=N`. Při změně souboru **zvyš jeho `?v=`** (jinak telefon drží starý JS s novým HTML).
 - `sw.js`: `CACHE = "tvt-vN"` – **zvyš při každém nasazení**. Same-origin network-first, `ignoreSearch` fallback; `LIBS` (`tvt-libs-1`, gstatic firebase) cache-first a zůstává napříč verzemi.
 - `manifest.json` se v `index.html` odkazuje **bez** `?v=` (jinak se rozbije aktualizace WebAPK ikony).
-- Aktuálně: app.js v62, config v20, ai v28, `CACHE = "tvt-v65"`.
+- Aktuálně: app.js v63, config v20, ai v28, `CACHE = "tvt-v66"`.
 
 ## Nasazení
 1. Změny + testy (níže) + lint.
@@ -109,7 +109,7 @@ Nejdřív vytvoř `.gitignore` s `tests/node_modules/` a `tests/out/`, ať se to
 - **Platí poslední vrstva CSS „Vzhled v59“** na konci `<style>` v index.html (tokeny `--card`, `--in` vnořená plocha, `--track`, `--good/--warn/--bad`, `--vio` jídlo, `--pink` bílkoviny, `--yel` sacharidy, `--blue` tuky). Písmo jen DM Sans, žádné obří nadpisy; barva stavu vždy i se slovem. Starší vrstvy nad ní drží rozložení.
 - Paleta **Graphite** (černá, grafit, ocel, křída; barva jen pro stav good/warn/bad). Tokeny v `:root` (světlý) a `html[data-theme="dark"]` (výchozí); jména tokenů (`--cobalt`, `--sage`, `--coral`…) zůstala historická, ale mají šedé/bílé hodnoty. `--hero`, `--train` = hlavička a blok tréninku. Přepínač ukládá `localStorage["tvt-theme2"]`. Náčrt vzhledu v `design/` (necommitovat).
 - Plovoucí pilulková navigace (Dnes, Přehled, +, Trenér, Kalendář). Testy hledají záložky přes `data-view`.
-- Logo „vs.“ (od 27. 12. 2026): bílé pozadí, tmavé „vs“ v DM Sans a zelená tečka; appka sama zůstává tmavá. Zdroj `icons/logo.svg` (font vložený), PNG se renderují Playwrightem (maskable se zmenšením .78). Při výměně ikony zvyš `?v=` ikon v `manifest.json` i `index.html`. V hlavičce je pouze nápis TY VS. TY.
+- Logo „vs.“ (od 27. 12. 2026): bílé pozadí, tmavé „vs“ v DM Sans a zelená tečka; appka sama zůstává tmavá. Zdroj `icons/logo.svg` (font vložený), PNG se renderují Playwrightem (maskable se zmenšením .78). Při výměně ikony zvyš `?v=` ikon v `manifest.json` i `index.html`. V hlavičce a na přihlášení je stejné „vs.“ (`.logo`).
 
 ## Nápady / backlog (nic z toho neschváleno, napřed se zeptej)
 - Normální osobní kalendář přímo v appce (Marek chce „později“).

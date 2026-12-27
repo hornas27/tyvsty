@@ -1037,7 +1037,10 @@ svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke
 .stack{gap:12px}
 /* horní lišta */
 .top{margin:0 0 4px;gap:10px}
-.top .brand{font-size:15px;font-weight:700;letter-spacing:.02em;margin-right:auto}
+.top .brand{margin-right:auto;text-transform:none}
+.logo,.auth h1.logo{display:inline-flex;align-items:baseline;font-family:"DM Sans",sans-serif;font-weight:700;font-size:28px;line-height:1;letter-spacing:-.05em;text-transform:none;color:var(--ink)}
+.auth h1.logo{font-size:52px}
+.logo i{width:.24em;height:.24em;border-radius:50%;background:var(--good);margin-left:.09em}
 .iconbtn,.top .iconbtn{width:44px;height:44px;border:0;border-radius:50%;background:var(--card);color:var(--ink);display:grid;place-items:center;flex:none;box-shadow:var(--shine);cursor:pointer}
 #openSet[aria-current="true"]{background:var(--ink);color:var(--bg)}
 /* karty */
@@ -1258,7 +1261,7 @@ details.det>summary small::after{margin-left:6px}
 <div class="wrap">
   <header class="top">
     <div>
-      <div class="brand"><span>Ty <em>vs.</em> Ty</span></div>
+      <div class="brand"><span class="logo" role="img" aria-label="Ty vs. Ty">vs<i></i></span></div>
       <div class="mode" id="mode"></div>
     </div>
     <div class="save" id="saveState" aria-live="polite"></div>
@@ -1267,7 +1270,7 @@ details.det>summary small::after{margin-left:6px}
 
   <!-- AUTH -->
   <section id="authView" class="auth" hidden>
-    <h1>Ty <em>vs.</em> Ty</h1>
+    <h1 class="logo" aria-label="Ty vs. Ty">vs<i></i></h1>
     <p>Přihlas se. Data se synchronizují mezi mobilem a PC.</p>
     <div class="stack">
       <div class="field"><label for="authEmail">E-mail</label><input id="authEmail" type="email" autocomplete="email"></div>
@@ -1914,7 +1917,7 @@ details.det>summary small::after{margin-left:6px}
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-<script src="app.js?v=62"></script>
+<script src="app.js?v=63"></script>
 <script type="module" src="ai.js?v=28"></script>
 </body>
 </html>

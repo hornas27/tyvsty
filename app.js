@@ -4118,7 +4118,7 @@ Na konec přidej tabulku mých posledních 10 běhů: datum, typ, km, čas, prů
   function showFatal(msg) {
     $("app").hidden = true; $("authView").hidden = true;
     const box = document.createElement("section"); box.className = "auth"; box.setAttribute("role", "alert");
-    box.innerHTML = `<h1>Ty <em>vs.</em> Ty</h1><p>${esc(msg)}</p><button type="button" class="btn" id="retryBtn">Zkusit znovu</button><p class="hint">Tvoje data jsou v bezpečí v účtu – nic se neztratilo.</p>`;
+    box.innerHTML = `<h1 class="logo" aria-label="Ty vs. Ty">vs<i></i></h1><p>${esc(msg)}</p><button type="button" class="btn" id="retryBtn">Zkusit znovu</button><p class="hint">Tvoje data jsou v bezpečí v účtu – nic se neztratilo.</p>`;
     $("authView").after(box); $("retryBtn").onclick = () => location.reload();
     window.addEventListener("online", () => location.reload(), { once: true });
     const m = $("mode"); if (m) { m.textContent = "Nepřipojeno"; m.className = "mode off"; }

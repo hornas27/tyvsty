@@ -29,6 +29,7 @@ Osobní PWA tracker Marka (váha, kcal, bílkoviny, spánek, energie, trénink a
   - Rychlý trénink pozná `isQuality(text)` podle nadpisu, ne `QUALITY_RE.test` na celý text („nezrychluj“ není rychlý běh). „Na plno“ u úseků chce druhé klepnutí.
   - Trenér se učí z dat: `runLessons` (poučení, vidět v Paměti trenéra `#tcLess`), `easyFast` (lehké běhy moc rychle → kouč `easyfast-` a věta v plánu), `advResult` (jak dopadl běh, který trenér upravil, `log[].na`), `runMonths` (běhy po měsících). Všechno jde do `coachCtx`.
   - Paměť z chatu se ukládá sama (bez potvrzování), smazat jde kdykoli. Strop tepu se nepočítá z věku.
+- **Oblíbená jídla (v68):** `#favBox` v kartě Jídlo = jeden řádek `#favTog`, po klepnutí `#favList` (5 nejčastějších podle `favSort`, „Ukázat všech“). + přidá porci (`favAdd`, Zpět), klepnutí na název = porce ½ / 1× / 1½ / 2× (přípona v názvu, `POR_RE`). „Upravit“: změna, smazání a „Dřívější a častá jídla“ (`favBack` ze zapsaných jídel). `settings.favorites` nemá limit. Pořadí se přepočítá jen při otevření, ať řádky neskáčou.
 - **Trenér s mozkem a váha s přepínačem (v64, má přednost před staršími popisy níže):**
   - **Znalosti** `znalosti.js` = `window.COACH_KNOW` (29 zdrojů: Nick Bare, Viada, Magness, Bakken, Seiler, Crawley, Roche, Češi Škorpil, Homoláč, Vebr, Vaš, Levý, Vašík, Peřinka, Zátopek…, studie BJSM; vlastní zápisky, žádné citace, jen co je opravdu přečtené). Jdou s každou otázkou do AI (`coachParts` v ai.js) a ukazují se v Trenérovi „Z čeho trenér čerpá“ (`#tcKnowCard`). Nový zdroj = přidat položku sem, zvýšit `?v=` a počet v testu `mozek`. Pořadí při rozporu zdrojů je v `COACH`.
   - **Historie běžce:** `RUN_PROFILE_PROMPT` (13 bodů) → odpověď Gemini do Nastavení → Běžecký trenér (`settings.runProfile`, max 60 000 znaků) → `TVT_AI.profileFacts` vytáhne čísla → Marek potvrdí → `settings.runFacts` {age, hrMax, hrRest, easyHr, easyPace, records[{km, sec, date}], longest, bestWeekKm, usualWeekKm, injuries, works, avoid}. `factRuns` = rekordy do 200 dní s −4 % jako odhad formy, dokud není test na plno (`src: "drive"`); `easyHrTop` = strop tepu na lehký běh.
@@ -97,7 +98,7 @@ Osobní PWA tracker Marka (váha, kcal, bílkoviny, spánek, energie, trénink a
 - `index.html` načítá `config.js?v=N`, `app.js?v=N`, `ai.js?v=N`, ikony `?v=N`. Při změně souboru **zvyš jeho `?v=`** (jinak telefon drží starý JS s novým HTML).
 - `sw.js`: `CACHE = "tvt-vN"` – **zvyš při každém nasazení**. Same-origin network-first, `ignoreSearch` fallback; `LIBS` (`tvt-libs-1`, gstatic firebase) cache-first a zůstává napříč verzemi.
 - `manifest.json` se v `index.html` odkazuje **bez** `?v=` (jinak se rozbije aktualizace WebAPK ikony).
-- Aktuálně: app.js v67, znalosti.js v2, config v20, ai v32, `CACHE = "tvt-v71"`.
+- Aktuálně: app.js v68, znalosti.js v2, config v20, ai v32, `CACHE = "tvt-v72"`.
 
 ## Nasazení
 1. Změny + testy (níže) + lint.
@@ -115,7 +116,7 @@ node run.js poznamky     # jen vybrané
 VERBOSE=1 node run.js    # vypíše i JSON výstupy
 npm run lint             # eslint 8 (0 chyb; 2 staré warningy jsou ok)
 ```
-Scénáře: core, navyky-export, ukladani-flush, pretizeni-mapa-rekordy, fatal-vs-demo, poznamky, ukoly-pripominky, google-kalendar, prohozeni-treninku, vaha-cviky, cviky-presun, kouc, bilance, cviky-upravy, bezecky-trener, beh-hlidac, ranni-beh, pauza, zjednoduseni, priprava, disciplina, jidlo-ai, vzhled, kalendar, kruh, cile, budik, trener, system, zavod, navsteva, plus, cas-cile, mozek, ukladani-ucet (falešný Firestore), uceni, kalorie-cil. Jsou to smoke testy (JSON výstup + kontrola chyb stránky), ne přesné asserty – po změně se podívej i na výstup a screenshoty v `tests/out/`.
+Scénáře: core, navyky-export, ukladani-flush, pretizeni-mapa-rekordy, fatal-vs-demo, poznamky, ukoly-pripominky, google-kalendar, prohozeni-treninku, vaha-cviky, cviky-presun, kouc, bilance, cviky-upravy, bezecky-trener, beh-hlidac, ranni-beh, pauza, zjednoduseni, priprava, disciplina, jidlo-ai, vzhled, kalendar, kruh, cile, budik, trener, system, zavod, navsteva, plus, cas-cile, mozek, ukladani-ucet (falešný Firestore), uceni, kalorie-cil, oblibena. Jsou to smoke testy (JSON výstup + kontrola chyb stránky), ne přesné asserty – po změně se podívej i na výstup a screenshoty v `tests/out/`.
 Nejdřív vytvoř `.gitignore` s `tests/node_modules/` a `tests/out/`, ať se to necommitne.
 
 ## Design (tmavé karty a kruhy, výchozí tmavý)

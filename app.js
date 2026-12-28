@@ -358,11 +358,11 @@
     const ms = mealsOf(state.days[addDays(state.key, -1)] || {}), k = state.key, before = mealsOf(currentDay()).slice();
     if (!ms.length) { showSave("Včera nemáš zapsané žádné jídlo"); return; }
     const t = Date.now().toString(36); setMeals(before.concat(ms.map((m, i) => ({ ...m, id: t + i }))));
-    undoOffer("Přidáno včerejší jídlo (" + ms.length + "×)", { fn: () => { if (state.key === k) setMeals(before); else { const x = sumMeals(before), n = before.length; patchDay({ meals: before, kcal: n ? x.kcal : null, protein: n ? x.protein : null, carbs: n ? x.carbs : null, fat: n ? x.fat : null }, true, k); } } });
+    undoOffer("Přidáno včerejší jídlo (" + ms.length + "×)", { fn: () => setMealsOn(k, before) });
   }
   const ADD = {
     photo: () => $("f-photo").click(), gallery: () => $("f-gallery").click(), text: () => $("btnText").click(), manual: () => $("btnManual").click(),
-    fav: () => { if ((state.settings.favorites || []).length) goCard("food", $("favBox"), false); else showSave("Oblíbené uložíš u jídla tlačítkem Do oblíbených"); },
+    fav: () => { favOpen(true); goCard("food", $("favBox"), false); },
     yday: () => { goCard("food", $("foodCard")); copyYesterday(); },
     weight: () => goCard("rano", $("f-weight"), true), sleep: () => goCard("rano", $("f-bed"), true), energy: () => goCard("rano", $("energyBox")),
     run: () => { state.rlOpen = state.key; if (folds().train) setFold("train", false); renderRunLog(state.key); $("runLog").scrollIntoView({ block: "center" }); }, gym: () => goCard("train", $("trainCard"))
@@ -2353,11 +2353,89 @@
         <button type="button" class="meal-del${food.delArm === m.id ? " armed" : ""}" data-act="del" aria-label="Smazat jídlo">${food.delArm === m.id ? "Smazat?" : "×"}</button>
       </li>`).join("") : `<li class="empty">Zatím žádné jídlo. Vyfoť talíř nebo ho popiš.</li>`;
   }
-  function renderFavs() {
-    const favs = state.settings.favorites || [], box = $("favBox");
-    box.hidden = !favs.length;
-    $("favChips").innerHTML = favs.map(f => `<span class="fav" data-id="${f.id}"><button type="button" class="fav-add" data-act="add" aria-label="Přidat ${esc(f.name)}"><b>${esc(f.name)}</b> ${nf0.format(f.kcal)} kcal</button>${food.favEdit ? `<button type="button" class="fav-del${food.favArm === f.id ? " armed" : ""}" data-act="del" aria-label="Odebrat z oblíbených">${food.favArm === f.id ? "Odebrat?" : "×"}</button>` : ""}</span>`).join("");
-    $("favEdit").textContent = food.favEdit ? "Hotovo" : "Upravit";
+  // ---------- oblíbená jídla: jeden řádek, po klepnutí seznam ----------
+  const FAV_TOP = 5, PORTIONS = [["½", 0.5, " (½)"], ["1×", 1, ""], ["1½", 1.5, " (1½)"], ["2×", 2, " (2×)"]];
+  const POR_RE = / \((½|1½|2×)\)$/, favName = n => String(n || "").trim().replace(POR_RE, ""), favKey = n => favName(n).slice(0, 40).toLowerCase();
+  const favsAll = () => state.settings.favorites || [];
+  const jidel = n => n === 1 ? "1 jídlo" : n >= 2 && n <= 4 ? n + " jídla" : n + " jídel";
+  // jak často se co jí (podle názvu bez porce) + poslední čísla na jednu porci
+  function mealStats() {
+    const out = {};
+    Object.keys(state.days).sort().forEach(k => mealsOf(state.days[k]).forEach(m => {
+      const key = favKey(m.name); if (!key || key === "jídlo" || !(m.kcal > 0)) return;
+      const por = (PORTIONS.find(p => p[2] && String(m.name).trim().endsWith(p[2])) || PORTIONS[1])[1], one = v => Math.round((+v || 0) / por);
+      const x = out[key] || (out[key] = { n: 0, fav: false, ids: {} });
+      x.n++; if (m.src === "oblíbené") x.fav = true; if (m.fav) x.ids[m.fav] = (x.ids[m.fav] || 0) + 1;
+      Object.assign(x, { key, last: k, name: favName(m.name), kcal: one(m.kcal), protein: one(m.protein), carbs: one(m.carbs), fat: one(m.fat) });
+    }));
+    return out;
+  }
+  // pořadí se počítá jen při otevření, ať řádky pod prstem neskáčou
+  function favSort() {
+    const st = mealStats(), cnt = f => { let n = (st[favKey(f.name)] || { n: 0 }).n; Object.values(st).forEach(x => { if (x.key !== favKey(f.name)) n += x.ids[f.id] || 0; }); return n; };
+    food.favOrder = favsAll().map((f, i) => [f.id, cnt(f), i]).sort((a, b) => b[1] - a[1] || b[2] - a[2]).map(x => x[0]);
+  }
+  const favList = () => { const o = food.favOrder || []; return favsAll().slice().sort((a, b) => o.indexOf(a.id) - o.indexOf(b.id)); };
+  // co v oblíbených není, ale dřív se z nich přidávalo nebo se jí často
+  function favBack() {
+    const have = new Set(favsAll().map(f => favKey(f.name)));
+    return Object.values(mealStats()).filter(x => !have.has(x.key) && (x.fav || x.n >= 3)).sort((a, b) => b.fav - a.fav || b.n - a.n).slice(0, 12);
+  }
+  function favOpen(on) { food.favOpen = on; food.favEdit = food.favAll = false; food.favPor = food.favForm = food.favArm = null; if (on) favSort(); renderFavs(true); }
+  function renderFavs(force) {
+    if (!force && food.favForm && document.querySelector("#favList .fv-form")) return; // rozepsaná úprava se nesmí přepsat
+    const n = favsAll().length, open = !!food.favOpen, ed = !!food.favEdit;
+    $("favN").textContent = n ? jidel(n) : "zatím žádné"; $("favTog").setAttribute("aria-expanded", String(open));
+    $("favList").hidden = !open; if (!open) { $("favList").innerHTML = ""; return; }
+    const back = favBack(), list = favList(), shown = ed || food.favAll ? list : list.slice(0, FAV_TOP), lost = back.filter(x => x.fav).length;
+    const nums = f => `<span>${nf0.format(f.kcal || 0)} kcal · ${nf0.format(f.protein || 0)} g bílkovin</span>`;
+    const inp = (k, l, v) => `<label class="field">${l}<input data-f="${k}" type="number" inputmode="numeric" min="0" value="${v ?? 0}"></label>`;
+    let h = shown.map(f => `<div class="fv-r" data-id="${esc(f.id)}"><button type="button" class="fv-n" data-fv="${ed ? "form" : "por"}" aria-expanded="${(ed ? food.favForm : food.favPor) === f.id}"><b>${esc(f.name)}</b>${nums(f)}</button>${ed
+      ? `<button type="button" class="fv-x${food.favArm === f.id ? " armed" : ""}" data-fv="del" aria-label="Odebrat ${esc(f.name)} z oblíbených">${food.favArm === f.id ? "Odebrat?" : "×"}</button>`
+      : `<button type="button" class="fv-p" data-fv="add" aria-label="Přidat ${esc(f.name)}">+</button>`}${!ed && food.favPor === f.id
+      ? `<div class="fv-q">${PORTIONS.map((p, i) => `<button type="button" data-fv="q" data-i="${i}" aria-label="Přidat ${p[0]} porce">${p[0]}</button>`).join("")}</div>` : ""}${ed && food.favForm === f.id
+      ? `<div class="fv-form"><label class="field full">Název<input data-f="name" type="text" maxlength="80" value="${esc(f.name)}"></label>${inp("kcal", "Kalorie", f.kcal)}${inp("protein", "Bílkoviny", f.protein)}${inp("carbs", "Sacharidy", f.carbs)}${inp("fat", "Tuky", f.fat)}<button type="button" class="btn sm" data-fv="save">Uložit</button></div>` : ""}</div>`).join("");
+    if (!n) h += `<p class="hint">Klepni na zapsané jídlo a dej „Do oblíbených“. Příště ho přidáš jedním klepnutím.</p>`;
+    if ((ed || !n) && back.length) h += `<p class="fv-h">Dřívější a častá jídla</p>` + back.map(x => `<div class="fv-r" data-key="${esc(x.key)}"><div class="fv-n"><b>${esc(x.name)}</b>${nums(x)}</div><button type="button" class="fv-b" data-fv="back" aria-label="Dát ${esc(x.name)} do oblíbených">☆ Přidat</button></div>`).join("");
+    const left = ed || n <= FAV_TOP ? (!ed && n && lost ? `<button type="button" class="linkbtn" data-fv="edit">Vrátit dřívější (${lost})</button>` : "<span></span>") : `<button type="button" class="linkbtn" data-fv="all">${food.favAll ? "Ukázat méně" : "Ukázat všech " + n}</button>`;
+    if (n) h += `<div class="fv-f">${left}<button type="button" class="linkbtn" data-fv="edit">${ed ? "Hotovo" : "Upravit"}</button></div>`;
+    $("favList").innerHTML = h;
+  }
+  function favAdd(f, p) {
+    const k = state.key, id = Date.now().toString(36) + Math.random().toString(36).slice(2, 5), v = x => Math.round((+x || 0) * p[1]);
+    const m = { id, t: nowHM(), name: f.name + p[2], kcal: v(f.kcal), protein: v(f.protein), carbs: v(f.carbs), fat: v(f.fat), src: "oblíbené", fav: f.id };
+    food.favPor = null; setMeals(mealsOf(currentDay()).concat(m)); renderFavs(true);
+    undoOffer("Přidáno: " + m.name + " · " + nf0.format(m.kcal) + " kcal", { fn: () => setMealsOn(k, mealsOf(state.days[k] || {}).filter(x => x.id !== id)) });
+  }
+  function favClick(e) {
+    const b = e.target.closest("[data-fv]"); if (!b) return; const a = b.dataset.fv, row = b.closest(".fv-r"), f = row && favsAll().find(x => x.id === row.dataset.id);
+    if (a === "all") food.favAll = !food.favAll;
+    else if (a === "edit") { food.favEdit = !food.favEdit; food.favForm = food.favArm = food.favPor = null; }
+    else if (a === "back") {
+      const x = favBack().find(y => y.key === row.dataset.key); if (!x) return;
+      saveFavs(favsAll().concat({ id: "f" + Date.now().toString(36), name: x.name, kcal: x.kcal, protein: x.protein, carbs: x.carbs, fat: x.fat }), "„" + x.name + "“ je v oblíbených ✓");
+    }
+    else if (!f) return;
+    else if (a === "add") return favAdd(f, PORTIONS[1]);
+    else if (a === "q") return favAdd(f, PORTIONS[+b.dataset.i]);
+    else if (a === "por") food.favPor = food.favPor === f.id ? null : f.id;
+    else if (a === "form") food.favForm = food.favForm === f.id ? null : f.id;
+    else if (a === "save") {
+      const g = k => row.querySelector(`[data-f="${k}"]`).value.trim(), name = g("name"), kcal = num(g("kcal"));
+      if (!name || kcal == null) { showSave("Doplň název a kalorie"); return; }
+      if (favsAll().some(x => x.id !== f.id && x.name.toLowerCase() === name.toLowerCase())) { showSave("Takové jídlo už v oblíbených máš"); return; }
+      const v = k => Math.max(0, Math.round(num(g(k)) || 0)); food.favForm = null;
+      saveFavs(favsAll().map(x => x.id === f.id ? { ...x, name, kcal: v("kcal"), protein: v("protein"), carbs: v("carbs"), fat: v("fat") } : x), "Uloženo ✓");
+    }
+    else if (food.favArm === f.id) { food.favArm = null; saveFavs(favsAll().filter(x => x.id !== f.id), "Odebráno z oblíbených"); }
+    else { food.favArm = f.id; setTimeout(() => { if (food.favArm === f.id) { food.favArm = null; renderFavs(); } }, 3000); }
+    renderFavs(true);
+  }
+  function saveFavs(favs, msg) { saveSettingsPatch({ favorites: favs }, msg); }
+  // jídla dne, i když už je otevřený jiný den (Zpět)
+  function setMealsOn(k, ms) {
+    if (state.key === k) { setMeals(ms); return; }
+    const x = sumMeals(ms), n = ms.length, v = y => n ? Math.round(y) : null; patchDay({ meals: ms, kcal: v(x.kcal), protein: v(x.protein), carbs: v(x.carbs), fat: v(x.fat) }, true, k);
   }
   function setMeals(ms) {
     const t = sumMeals(ms);
@@ -2465,28 +2543,20 @@
       const meal = { id: food.editId || Date.now().toString(36), t: nowHM(), name: $("p-name").value.trim() || "Jídlo",
         kcal: Math.round(kcal), protein: Math.round(num($("p-prot").value) || 0), carbs: Math.round(num($("p-carbs").value) || 0), fat: Math.round(num($("p-fat").value) || 0), src: food.src };
       let ms = mealsOf(currentDay()).slice();
-      if (food.editId) { const old = ms.find(m => m.id === food.editId); if (old) meal.t = old.t; ms = ms.map(m => m.id === food.editId ? meal : m); }
+      if (food.editId) { const old = ms.find(m => m.id === food.editId); if (old) { meal.t = old.t; if (old.fav && old.name === meal.name) { meal.fav = old.fav; meal.src = old.src; } } ms = ms.map(m => m.id === food.editId ? meal : m); }
       else ms.push(meal);
       closePending(); setMeals(ms); showSave("Jídlo uloženo ✓");
     };
     $("aiFav").onclick = () => {
       const name = $("p-name").value.trim(), kcal = num($("p-kcal").value);
       if (!name || kcal == null) { $("aiStatus").textContent = "Pro oblíbené doplň název a kalorie."; return; }
-      const fav = { id: "f" + Date.now().toString(36), name: name.slice(0, 40), kcal: Math.round(kcal), protein: Math.round(num($("p-prot").value) || 0), carbs: Math.round(num($("p-carbs").value) || 0), fat: Math.round(num($("p-fat").value) || 0) };
-      const favs = (state.settings.favorites || []).filter(f => f.name.toLowerCase() !== fav.name.toLowerCase()).concat(fav).slice(-12);
-      saveSettingsPatch({ favorites: favs }, "„" + fav.name + "“ uloženo do oblíbených ✓"); renderFavs();
-      $("aiStatus").textContent = "Uloženo do oblíbených – příště ho přidáš jedním klikem nahoře.";
+      const v = id => Math.round(num($(id).value) || 0), old = favsAll().find(f => f.name.toLowerCase() === name.slice(0, 80).toLowerCase());
+      const fav = { id: old ? old.id : "f" + Date.now().toString(36), name: name.slice(0, 80), kcal: Math.round(kcal), protein: v("p-prot"), carbs: v("p-carbs"), fat: v("p-fat") };
+      saveFavs(old ? favsAll().map(f => f.id === old.id ? fav : f) : favsAll().concat(fav), "„" + fav.name + "“ uloženo do oblíbených ✓"); renderFavs();
+      $("aiStatus").textContent = "Uloženo do oblíbených. Příště ho přidáš jedním klepnutím.";
     };
-    $("favEdit").onclick = () => { food.favEdit = !food.favEdit; food.favArm = null; renderFavs(); };
-    $("favChips").addEventListener("click", e => {
-      const b = e.target.closest("button[data-act]"); if (!b) return;
-      const id = b.closest(".fav").dataset.id, f = (state.settings.favorites || []).find(x => x.id === id); if (!f) return;
-      if (b.dataset.act === "add") {
-        const ms = mealsOf(currentDay()).concat({ id: Date.now().toString(36), t: nowHM(), name: f.name, kcal: f.kcal, protein: f.protein, carbs: f.carbs, fat: f.fat, src: "oblíbené" });
-        setMeals(ms); showSave(f.name + " přidán ✓");
-      } else if (food.favArm === id) { food.favArm = null; saveSettingsPatch({ favorites: (state.settings.favorites || []).filter(x => x.id !== id) }); renderFavs(); }
-      else { food.favArm = id; renderFavs(); setTimeout(() => { if (food.favArm === id) { food.favArm = null; renderFavs(); } }, 3000); }
-    });
+    $("favTog").onclick = () => favOpen(!food.favOpen);
+    $("favList").addEventListener("click", favClick);
     $("mealList").addEventListener("click", e => {
       const btn = e.target.closest("button[data-act]"); if (!btn) return;
       const id = btn.closest(".meal").dataset.id, ms = mealsOf(currentDay());

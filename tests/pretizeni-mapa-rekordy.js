@@ -26,7 +26,7 @@ const { chromium } = require('playwright'); const SP = process.env.OUT;
   const prHint = await p.textContent('small[data-hint="ohp"]');
   // oblíbené: ručně jídlo -> do oblíbených -> přidat klikem
   await p.click('#btnManual'); await p.fill('#p-name', 'Shake'); await p.fill('#p-kcal', '900'); await p.fill('#p-prot', '50'); await p.click('#aiFav'); await p.click('#aiCancel'); await p.waitForTimeout(300);
-  const favVisible = await p.isVisible('#favBox'); await p.click('.fav-add'); await p.waitForTimeout(300);
+  const favVisible = await p.isVisible('#favBox'); await p.click('#favTog'); await p.click('#favList [data-fv="add"]'); await p.waitForTimeout(300);
   const mealsAfter = await p.$$eval('#mealList .meal-n', e => e.map(x => x.textContent)); const kcal = await p.textContent('#mKcal');
   await p.screenshot({ path: SP + '/f1_today.png', fullPage: true });
   await p.click('nav.tabs button:nth-child(2)'); await p.waitForTimeout(700);

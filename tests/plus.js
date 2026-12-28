@@ -22,7 +22,7 @@ const { chromium } = require('playwright'); const SP = process.env.OUT;
   await p.click('#plusBtn'); await p.keyboard.press('Escape'); ok(!(await p.isVisible('#addSheet')), 'escape');
   // Jídlo
   await p.click('nav.tabs [data-view="today"]'); await p.click('[data-ring="food"]'); await wait(); ok(await view() === 'v-food' && await p.isVisible('#foodSlot #foodCard'), 'detail jídla');
-  await p.click('#favChips .fav-add'); await wait(); d = await day(T); ok(d.kcal === 1200 && /1.200/.test(await p.innerText('#fwNow')) && /2.800/.test(await p.innerText('#fwSide')), 'oblíbené v Jídle', [d.kcal, await p.innerText('#fwNow'), await p.innerText('#fwSide')]);
+  await p.click('#favList [data-fv="add"]'); await wait(); d = await day(T); ok(d.kcal === 1200 && /1.200/.test(await p.innerText('#fwNow')) && /2.800/.test(await p.innerText('#fwSide')), 'oblíbené v Jídle', [d.kcal, await p.innerText('#fwNow'), await p.innerText('#fwSide')]);
   await p.click('#fwTabs [data-m="fat"]'); ok(/^25/.test(await p.innerText('#fwNow')) && /cíl 110/.test(await p.innerText('#fwSide')), 'tuky', await p.innerText('#fwSide')); await p.screenshot({ path: SP + '/pl_jidlo.png', fullPage: true });
   await p.click('nav.tabs [data-view="today"]'); await wait(); ok(await p.isVisible('#v-today > #foodCard'), 'karta zpět na Dnes');
   // minulý den a režim
